@@ -46,11 +46,26 @@ Everything is drawn in pure black and white, so it stays sharp on e-ink.
 ## Install on your Boox
 
 1. On your Boox, open this page and tap **[Download for Boox](https://github.com/yuhantey/e-reader-stats/releases/download/latest/e-reader-stats.apk)**.
-2. Open the downloaded file and allow installing apps from your browser if asked.
+2. Open the downloaded file and follow the screens below.
 3. Long-press the new **e-reader-stats** icon and tap **Unfreeze**. Boox pauses new apps until you do this.
 4. Open it. Your stats load straight away. Tap **Refresh** after reading more.
 
-> Your Boox will show a few warnings, such as "file might be harmful" and "install unknown apps". That's normal for any app from outside the Play Store. If Google Play Protect offers to scan it, the scan should say it looks safe.
+### You'll see a few warnings. That's normal.
+
+Android shows these for any app that doesn't come from the Play Store:
+
+| Screen | What to tap | Why it appears |
+|---|---|---|
+| "File might be harmful" | **Download anyway** | Your browser says this about every app file from the web |
+| "For your security, your device isn't allowed to install unknown apps from this source" | **Settings**, turn on **Allow from this source**, go back | Only the first time. Android asks you to allow installs from your browser |
+| "Do you want to install this app?" | **Install** | Android's normal install screen |
+| "App scan recommended" | **Scan app** | Google Play Protect offers to check new apps |
+| "Looks safe" / "No harmful apps found" | **OK** | **Google has scanned it and found nothing harmful** |
+| "App installed" | **Open** | Done |
+
+The app has **no internet permission**, so it can't send your data anywhere. You can check this in the [app's manifest](android/app/src/main/AndroidManifest.xml).
+
+Updates install straight over the old version, so you keep your place.
 
 Tested on a **Boox Go 7** (Android 13). Other Boox models may work, but haven't been tested yet.
 
