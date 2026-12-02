@@ -83,7 +83,7 @@ The totals match Boox's own **Reading Statistics** screen: reading time adds up 
 
 **Privacy:** the app has no internet permission. It only reads on your device, and it can't send your data anywhere.
 
-Boox doesn't document these lists, so a firmware update could change them. If numbers ever look wrong, tap **Data check** at the bottom of the app and open an issue with the result.
+Boox doesn't document these lists, so a firmware update could change them. If numbers ever look wrong, **long-press the "Updated…" line** at the top of the app to see a data check, and open an issue with the result.
 
 ## Project layout
 

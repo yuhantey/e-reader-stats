@@ -32,7 +32,6 @@ class MainActivity : Activity() {
     private lateinit var updated: TextView
     private lateinit var content: LinearLayout
     private lateinit var report: TextView
-    private lateinit var dataCheckButton: TextView
 
     private var snapshot: BooxData.Snapshot? = null
     private var period: Int? = null // null = all time
@@ -51,7 +50,10 @@ class MainActivity : Activity() {
         head.addView(text("Your reading", 28f, bold = true), LinearLayout.LayoutParams(0, wrap(), 1f))
         head.addView(chip("Refresh", selected = false) { load() })
         page.addView(head)
-        updated = text("", 13f, color = soft)
+        updated = text("", 13f, color = soft).apply {
+            // Hidden troubleshooting: long-press "Updated…" to show or hide the data check.
+            setOnLongClickListener { toggleDataCheck(); true }
+        }
         page.addView(updated)
 
         periodRow = row().apply { setPadding(0, dp(14), 0, dp(4)) }
@@ -62,11 +64,6 @@ class MainActivity : Activity() {
         content = column()
         page.addView(content)
 
-        page.addView(rule(dp(28)))
-        dataCheckButton = chip("Data check", selected = false) { toggleDataCheck() }.apply {
-            (layoutParams as? LinearLayout.LayoutParams)?.topMargin = dp(14)
-        }
-        page.addView(dataCheckButton)
         report = text("", 13f).apply { typeface = Typeface.MONOSPACE; setTextIsSelectable(true) }
         page.addView(report)
         page.addView(text("Device: ${Build.MANUFACTURER} ${Build.MODEL} · Android ${Build.VERSION.RELEASE}", 12f, color = soft).apply {
@@ -115,7 +112,7 @@ class MainActivity : Activity() {
         content.removeAllViews()
         if (s.events.isEmpty() && s.highlights.isEmpty()) {
             content.addView(text(
-                if (s.problems.isNotEmpty()) s.problems.joinToString("\n") + "\n\nTap Data check below and send a screenshot."
+                if (s.problems.isNotEmpty()) s.problems.joinToString("\n") + "\n\nLong-press \"Updated\" at the top for a data check, and send a screenshot."
                 else "No reading found yet. Read something in NeoReader, then tap Refresh.", 17f
             ).apply { setPadding(0, dp(24), 0, 0) })
             return
@@ -259,10 +256,8 @@ class MainActivity : Activity() {
     private fun toggleDataCheck() {
         if (report.text.isNotEmpty()) {
             report.text = ""
-            dataCheckButton.text = "Data check"
             return
         }
-        dataCheckButton.text = "Hide data check"
         runDataCheck()
     }
 
