@@ -32,6 +32,7 @@ class MainActivity : Activity() {
     private lateinit var updated: TextView
     private lateinit var content: LinearLayout
     private lateinit var report: TextView
+    private lateinit var dataCheckButton: TextView
 
     private var snapshot: BooxData.Snapshot? = null
     private var period: Int? = null // null = all time
@@ -62,9 +63,10 @@ class MainActivity : Activity() {
         page.addView(content)
 
         page.addView(rule(dp(28)))
-        page.addView(chip("Data check", selected = false) { runDataCheck() }.apply {
+        dataCheckButton = chip("Data check", selected = false) { toggleDataCheck() }.apply {
             (layoutParams as? LinearLayout.LayoutParams)?.topMargin = dp(14)
-        })
+        }
+        page.addView(dataCheckButton)
         report = text("", 13f).apply { typeface = Typeface.MONOSPACE; setTextIsSelectable(true) }
         page.addView(report)
         page.addView(text("Device: ${Build.MANUFACTURER} ${Build.MODEL} · Android ${Build.VERSION.RELEASE}", 12f, color = soft).apply {
@@ -253,6 +255,16 @@ class MainActivity : Activity() {
     }
 
     // ---------------------------------------------------------------- data check
+
+    private fun toggleDataCheck() {
+        if (report.text.isNotEmpty()) {
+            report.text = ""
+            dataCheckButton.text = "Data check"
+            return
+        }
+        dataCheckButton.text = "Hide data check"
+        runDataCheck()
+    }
 
     private fun runDataCheck() {
         report.text = "Checking…"

@@ -50,7 +50,7 @@ Everything is drawn in pure black and white, so it stays sharp on e-ink.
 3. Long-press the new **e-reader-stats** icon and tap **Unfreeze**. Boox pauses new apps until you do this.
 4. Open it. Your stats load straight away. Tap **Refresh** after reading more.
 
-> If an update won't install, uninstall the old version first.
+> Your Boox will show a few warnings, such as "file might be harmful" and "install unknown apps". That's normal for any app from outside the Play Store. If Google Play Protect offers to scan it, the scan should say it looks safe.
 
 Tested on a **Boox Go 7** (Android 13). Other Boox models may work, but haven't been tested yet.
 

@@ -13,6 +13,8 @@ jobs:
     defaults:
       run:
         working-directory: android
+    env:
+      HAS_KEY: ${{ secrets.SIGNING_KEYSTORE_BASE64 != '' }}
     steps:
       - uses: actions/checkout@v4
 
@@ -23,24 +25,41 @@ jobs:
 
       - uses: gradle/actions/setup-gradle@v4
 
-      - name: Build the app
-        run: ./gradlew assembleDebug --stacktrace
+      - name: Build the app (signed with the permanent key)
+        if: env.HAS_KEY == 'true'
+        env:
+          SIGNING_KEYSTORE_BASE64: ${{ secrets.SIGNING_KEYSTORE_BASE64 }}
+          SIGNING_STORE_PASSWORD: ${{ secrets.SIGNING_STORE_PASSWORD }}
+          SIGNING_KEY_ALIAS: ${{ secrets.SIGNING_KEY_ALIAS }}
+          SIGNING_KEY_PASSWORD: ${{ secrets.SIGNING_KEY_PASSWORD }}
+        run: |
+          echo "$SIGNING_KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.keystore"
+          export SIGNING_KEYSTORE_PATH="$RUNNER_TEMP/release.keystore"
+          ./gradlew assembleRelease --stacktrace
+          cp app/build/outputs/apk/release/app-release.apk ../e-reader-stats.apk
+          rm -f "$RUNNER_TEMP/release.keystore"
+
+      - name: Build the app (test key, no secrets yet)
+        if: env.HAS_KEY != 'true'
+        run: |
+          ./gradlew assembleDebug --stacktrace
+          cp app/build/outputs/apk/debug/app-debug.apk ../e-reader-stats.apk
 
       - name: Keep the app file with this run
         uses: actions/upload-artifact@v4
         with:
           name: e-reader-stats-apk
-          path: android/app/build/outputs/apk/debug/app-debug.apk
+          path: e-reader-stats.apk
 
       - name: Publish as the "Latest build" download
+        if: github.ref == 'refs/heads/main'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          cp app/build/outputs/apk/debug/app-debug.apk ../e-reader-stats.apk
           cd ..
           gh release delete latest --yes --cleanup-tag || true
           gh release create latest e-reader-stats.apk \
             --title "Latest build" \
-            --notes "Built from ${GITHUB_REF_NAME} at ${GITHUB_SHA::7}. Download e-reader-stats.apk on your Boox and open it to install." \
+            --notes "Built from ${GITHUB_SHA::7}. Download e-reader-stats.apk on your Boox and open it to install." \
             --prerelease \
             --target "$GITHUB_SHA"
