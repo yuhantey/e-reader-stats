@@ -23,6 +23,10 @@
   <img src="docs/images/screens.png" alt="Three screens: your numbers, when you read, your awards" width="100%">
 </p>
 
+<p align="center">
+  <img src="docs/images/scroll.gif" alt="Scrolling through the stats page on a Boox" width="420">
+</p>
+
 <p align="center"><sub>Images use sample data.</sub></p>
 
 ## What you get
