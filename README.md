@@ -57,7 +57,7 @@ Android shows these for any app that doesn't come from the Play Store:
 | Screen | What to tap | Why it appears |
 |---|---|---|
 | "File might be harmful" | **Download anyway** | Your browser says this about every app file from the web |
-| "For your security, your device isn't allowed to install unknown apps from this source" | **Settings**, turn on **Allow from this source**, go back | Only the first time. Android asks you to allow installs from your browser |
+| "For your security, your device isn't allowed to install unknown apps from this source" | **Continue** (or **Settings**, then turn on **Allow from this source**) | Only the first time. Android asks you to allow installs from your browser |
 | "Do you want to install this app?" | **Install** | Android's normal install screen |
 | "App scan recommended" | **Scan app** | Google Play Protect offers to check new apps |
 | "Looks safe" / "No harmful apps found" | **OK** | **Google has scanned it and found nothing harmful** |
