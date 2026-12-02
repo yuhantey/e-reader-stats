@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!-- Boox's permission for reading NeoReader's library, reading log and highlights -->
+    <uses-permission android:name="com.onyx.READ_APP_DATA" />
+
+    <!-- Android 11+ hides other apps unless we say which ones we talk to -->
+    <queries>
+        <package android:name="com.onyx.kreader" />
+        <provider android:authorities="com.onyx.content.database.ContentProvider" />
+        <provider android:authorities="com.onyx.kreader.statistics.provider" />
+    </queries>
+
+    <application
+        android:allowBackup="false"
+        android:label="e-reader-stats"
+        android:theme="@android:style/Theme.Material.Light.NoActionBar">
+        <activity
+            android:name=".MainActivity"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+    </application>
+</manifest>

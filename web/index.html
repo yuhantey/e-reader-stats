@@ -1,0 +1,971 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+</head>
+<body>
+<title>e-reader-stats</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Literata:ital,opsz,wght@0,7..72,400;0,7..72,600;0,7..72,700;1,7..72,400&family=Instrument+Sans:wght@400;500;600&display=swap">
+<style>
+/* Layout: one reading column of "pages" — summary sentence, favourites, activity, library, annotations — set like an e-ink book in ink blue with a highlighter marker for quotes. */
+:root {
+  --paper: #f2f3f0;
+  --sheet: #fbfbf9;
+  --ink: #1d2328;
+  --ink-soft: #5b646c;
+  --rule: #d9dcd6;
+  --accent: #1f4e79;
+  --accent-soft: #dfe8f1;
+  --marker: #f6e27a;
+  --marker-ink: #1d2328;
+  --heat-0: #e6e8e3;
+  --heat-1: #c3d3e3;
+  --heat-2: #86a9cb;
+  --heat-3: #3f6f9c;
+  --heat-4: #1f4e79;
+  --good: #2f6b3e;
+  --warn: #8a5a00;
+  --font-display: "Literata", "Iowan Old Style", Georgia, serif;
+  --font-ui: "Instrument Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --step-0: 0.875rem;
+  --step-1: 1rem;
+  --step-2: 1.25rem;
+  --step-3: 1.75rem;
+  --step-4: clamp(2rem, 5vw, 3rem);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --paper: #121517; --sheet: #191d20; --ink: #e5e6e1; --ink-soft: #9aa3aa; --rule: #2c3236;
+    --accent: #8db4e2; --accent-soft: #22303c; --marker: #5c5217; --marker-ink: #f3edc8;
+    --heat-0: #23292d; --heat-1: #29435c; --heat-2: #3b6690; --heat-3: #5f8fc0; --heat-4: #9cc2ea;
+    --good: #7cc48c; --warn: #e0b45c; color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --paper: #121517; --sheet: #191d20; --ink: #e5e6e1; --ink-soft: #9aa3aa; --rule: #2c3236;
+  --accent: #8db4e2; --accent-soft: #22303c; --marker: #5c5217; --marker-ink: #f3edc8;
+  --heat-0: #23292d; --heat-1: #29435c; --heat-2: #3b6690; --heat-3: #5f8fc0; --heat-4: #9cc2ea;
+  --good: #7cc48c; --warn: #e0b45c; color-scheme: dark;
+}
+html:root[data-eink] {
+  --paper: #ffffff; --sheet: #ffffff; --ink: #000000; --ink-soft: #333333; --rule: #000000;
+  --accent: #000000; --accent-soft: #e8e8e8; --marker: #d0d0d0; --marker-ink: #000000;
+  --heat-0: #eeeeee; --heat-1: #bbbbbb; --heat-2: #888888; --heat-3: #444444; --heat-4: #000000;
+  --good: #000000; --warn: #000000; color-scheme: light;
+}
+html[data-eink] body { font-size: 1rem; }
+html[data-eink] .stars button { color: #bbbbbb; }
+html[data-eink] .stars button.on { color: #000000; }
+html[data-eink] * { transition: none !important; animation: none !important; box-shadow: none !important; }
+html[data-eink] .quote mark { background: none; text-decoration: underline; text-decoration-thickness: 3px; text-underline-offset: 4px; }
+html[data-eink] .btn.primary, html[data-eink] .seg button[aria-pressed="true"] { color: #fff; }
+* { box-sizing: border-box; }
+body { background: var(--paper); color: var(--ink); font-family: var(--font-ui); font-size: var(--step-0); line-height: 1.5; }
+.wrap { max-width: 980px; margin: 0 auto; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); padding-block: 0 64px; display: grid; gap: 28px; }
+h1, h2, h3 { font-family: var(--font-display); font-weight: 600; text-wrap: balance; margin: 0; }
+h2 { font-size: var(--step-3); }
+h3 { font-size: var(--step-2); }
+p { margin: 0; }
+button, select, input { font: inherit; color: inherit; }
+button { cursor: pointer; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.num { font-variant-numeric: tabular-nums; }
+.muted { color: var(--ink-soft); }
+.eyebrow { font-size: 0.75rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink-soft); font-weight: 600; }
+
+/* top bar */
+body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top, 0px); z-index: 10; background: var(--paper); }
+.bar { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 5; background: var(--paper); border-bottom: 1px solid var(--rule); }
+.bar-in { max-width: 980px; margin: 0 auto; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); padding-block: 10px; display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+.mark { font-family: var(--font-display); font-size: 1.35rem; font-weight: 700; letter-spacing: -0.01em; margin-right: auto; display: flex; align-items: baseline; gap: 8px; }
+.mark small { font-family: var(--font-ui); font-size: 0.75rem; font-weight: 500; color: var(--ink-soft); }
+.btn { border: 1px solid var(--rule); background: var(--sheet); border-radius: 6px; padding: 7px 12px; font-weight: 500; }
+.btn:hover { border-color: var(--accent); }
+.btn.primary { background: var(--accent); border-color: var(--accent); color: var(--sheet); }
+.btn.small { padding: 4px 9px; font-size: 0.8rem; }
+select.btn { padding-right: 8px; }
+
+/* banner + import */
+.banner { margin-top: 16px; padding: 10px 14px; border: 1px dashed var(--accent); border-radius: 8px; background: var(--accent-soft); display: flex; gap: 10px; flex-wrap: wrap; align-items: center; justify-content: space-between; }
+.drop { border: 1.5px dashed var(--rule); border-radius: 10px; padding: 18px; background: var(--sheet); display: grid; gap: 10px; }
+.drop.over { border-color: var(--accent); background: var(--accent-soft); }
+.drop-row { display: flex; gap: 12px; flex-wrap: wrap; align-items: center; }
+.log { display: grid; gap: 4px; font-size: 0.8rem; }
+.log .ok { color: var(--good); }
+.log .bad { color: var(--warn); }
+.chips { display: flex; gap: 6px; flex-wrap: wrap; }
+.chip { font-size: 0.72rem; font-weight: 600; letter-spacing: 0.03em; padding: 2px 7px; border-radius: 999px; border: 1px solid var(--rule); color: var(--ink-soft); white-space: nowrap; }
+
+/* hero */
+.hero { padding-top: 28px; display: grid; gap: 18px; }
+.lede { font-family: var(--font-display); font-size: var(--step-4); line-height: 1.15; font-weight: 400; max-width: 22ch; }
+.lede b { color: var(--accent); font-weight: 700; }
+.stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); border-top: 1px solid var(--rule); border-bottom: 1px solid var(--rule); }
+.stat { padding: 12px 14px 12px 0; display: grid; gap: 2px; }
+.stat .v { font-family: var(--font-display); font-size: var(--step-3); font-weight: 600; font-variant-numeric: tabular-nums; }
+.note-small { font-size: 0.8rem; color: var(--ink-soft); max-width: 70ch; }
+
+section { display: grid; gap: 14px; }
+.sec-head { display: flex; justify-content: space-between; align-items: end; gap: 12px; flex-wrap: wrap; }
+
+/* favourites */
+.fav-top { background: var(--sheet); border: 1px solid var(--rule); border-radius: 10px; padding: 20px; display: grid; gap: 12px; }
+.fav-top .t { font-family: var(--font-display); font-size: var(--step-3); font-weight: 700; line-height: 1.15; }
+.quote { font-family: var(--font-display); font-size: 1.05rem; line-height: 1.6; max-width: 62ch; }
+.quote mark { background: linear-gradient(transparent 12%, var(--marker) 12%, var(--marker) 88%, transparent 88%); color: var(--marker-ink); padding: 0 2px; box-decoration-break: clone; -webkit-box-decoration-break: clone; }
+.reason { font-size: 0.85rem; color: var(--ink-soft); }
+.fav-list { list-style: none; margin: 0; padding: 0; display: grid; }
+.fav-list li { display: grid; grid-template-columns: 2rem 1fr minmax(80px, 160px); gap: 12px; align-items: center; padding: 10px 0; border-bottom: 1px solid var(--rule); }
+.fav-list .rank { font-family: var(--font-display); font-size: var(--step-2); color: var(--ink-soft); }
+.fav-list .ti { font-weight: 600; min-width: 0; }
+.meter { height: 6px; background: var(--heat-0); border-radius: 3px; overflow: hidden; }
+.meter i { display: block; height: 100%; background: var(--accent); }
+
+/* activity */
+.panel { background: var(--sheet); border: 1px solid var(--rule); border-radius: 10px; padding: 16px; display: grid; gap: 12px; min-width: 0; }
+.seg { display: inline-flex; border: 1px solid var(--rule); border-radius: 6px; overflow: hidden; }
+.seg button { border: 0; background: transparent; padding: 4px 10px; font-size: 0.8rem; }
+.seg button[aria-pressed="true"] { background: var(--accent); color: var(--sheet); }
+.scroll-x { overflow-x: auto; }
+svg text { fill: var(--ink-soft); font-family: var(--font-ui); font-size: 10px; }
+.legend { display: flex; gap: 4px; align-items: center; font-size: 0.75rem; color: var(--ink-soft); }
+.legend i { width: 11px; height: 11px; border-radius: 2px; display: inline-block; }
+
+/* library table */
+.tbl-wrap { overflow-x: auto; background: var(--sheet); border: 1px solid var(--rule); border-radius: 10px; }
+table { border-collapse: collapse; width: 100%; min-width: 640px; }
+th, td { text-align: left; padding: 9px 12px; border-bottom: 1px solid var(--rule); vertical-align: middle; }
+th { font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--ink-soft); font-weight: 600; }
+td.r, th.r { text-align: right; }
+tr:last-child td { border-bottom: 0; }
+.bt { font-weight: 600; }
+.ba { font-size: 0.8rem; color: var(--ink-soft); }
+.stars { display: inline-flex; }
+.stars button { border: 0; background: none; padding: 0 1px; font-size: 1rem; line-height: 1; color: var(--rule); }
+.stars button.on { color: var(--accent); }
+.hrs { width: 4.5rem; border: 1px solid var(--rule); background: var(--paper); border-radius: 4px; padding: 3px 6px; text-align: right; font-variant-numeric: tabular-nums; }
+.prog { width: 60px; height: 5px; background: var(--heat-0); border-radius: 3px; display: inline-block; vertical-align: middle; overflow: hidden; }
+.prog i { display: block; height: 100%; background: var(--accent); }
+
+/* annotations */
+.filters { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.filters input[type=search] { flex: 1 1 200px; min-width: 0; border: 1px solid var(--rule); background: var(--sheet); border-radius: 6px; padding: 7px 10px; }
+.book-notes { display: grid; gap: 10px; }
+.bn-head { display: flex; justify-content: space-between; gap: 10px; align-items: baseline; flex-wrap: wrap; border-bottom: 1px solid var(--rule); padding-bottom: 6px; }
+.ann { display: grid; gap: 4px; padding: 6px 0 10px 14px; border-left: 2px solid var(--rule); }
+.ann .meta { font-size: 0.75rem; color: var(--ink-soft); }
+.ann .mynote { font-size: 0.9rem; background: var(--accent-soft); border-radius: 6px; padding: 6px 10px; max-width: 62ch; }
+.ann .mynote::before { content: "Your note · "; font-weight: 600; color: var(--accent); }
+.export { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.toast { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(16px + env(safe-area-inset-bottom, 0px)); background: var(--ink); color: var(--paper); padding: 8px 14px; border-radius: 8px; font-size: 0.85rem; z-index: 20; max-width: calc(100% - 32px); }
+
+/* guide */
+.tabs { display: flex; gap: 6px; flex-wrap: wrap; }
+.tabs button { border: 1px solid var(--rule); background: transparent; border-radius: 999px; padding: 4px 12px; }
+.tabs button[aria-selected="true"] { background: var(--ink); color: var(--paper); border-color: var(--ink); }
+.guide ol { margin: 0; padding-left: 1.2rem; display: grid; gap: 6px; max-width: 70ch; }
+code { font-size: 0.85em; background: var(--accent-soft); padding: 1px 5px; border-radius: 4px; word-break: break-all; }
+
+@media (max-width: 520px) {
+  .fav-list li { grid-template-columns: 1.6rem 1fr; }
+  .fav-list .meter { grid-column: 2; }
+}
+@media (prefers-reduced-motion: no-preference) { .meter i, .prog i { transition: width .4s ease; } }
+</style>
+
+<div class="bar"><div class="bar-in">
+  <div class="mark">e-reader-stats <small>for Boox · Kobo · Kindle</small></div>
+  <label class="muted" for="year">Year</label>
+  <select id="year" class="btn"></select>
+  <button class="btn" id="einkBtn" type="button" aria-pressed="false">E-ink mode</button>
+  <button class="btn primary" id="importBtn" type="button">Import files</button>
+</div></div>
+
+<div class="wrap">
+  <div class="banner" id="sampleBanner" hidden>
+    <span><b>You're looking at a sample library.</b> Import files from your e-reader to see your own year.</span>
+    <button class="btn small" type="button" id="bannerImport">Import my files</button>
+  </div>
+
+  <div class="drop" id="drop" hidden>
+    <div class="drop-row">
+      <label class="btn primary" for="file">Choose files</label>
+      <input id="file" type="file" multiple accept=".sqlite,.sqlite3,.db,.txt,.md" hidden>
+      <span class="muted">or drop them here. You can pick several files at once. Everything is read on this device and nothing is uploaded.</span>
+    </div>
+    <div class="chips">
+      <span class="chip">Boox notes .txt</span><span class="chip">KoboReader.sqlite</span><span class="chip">My Clippings.txt</span><span class="chip">KOReader statistics.sqlite3</span>
+    </div>
+    <div class="log" id="log"></div>
+    <div class="drop-row"><button class="btn small" type="button" id="clearBtn">Clear my library</button><span class="muted" id="clearHint"></span></div>
+  </div>
+
+  <header class="hero">
+    <div class="eyebrow" id="heroEyebrow">Your year in reading</div>
+    <h1 class="lede" id="lede">Loading…</h1>
+    <div class="stats" id="stats"></div>
+    <p class="note-small" id="hoursNote"></p>
+  </header>
+
+  <section>
+    <div class="sec-head"><h2>The one you liked most</h2><span class="muted">Ranked by your highlights and notes, time spent, finishing and your stars</span></div>
+    <div id="favTop"></div>
+    <ol class="fav-list" id="favList"></ol>
+  </section>
+
+  <section>
+    <div class="sec-head"><h2>When you read</h2>
+      <div class="seg" role="group" aria-label="Chart measure"><button type="button" id="mHours" aria-pressed="true">Hours</button><button type="button" id="mHl" aria-pressed="false">Highlights</button></div>
+    </div>
+    <div class="panel"><div class="scroll-x" id="months"></div></div>
+    <div class="panel">
+      <div class="sec-head"><h3>Reading days</h3><div class="legend">Less <i style="background:var(--heat-0)"></i><i style="background:var(--heat-1)"></i><i style="background:var(--heat-2)"></i><i style="background:var(--heat-3)"></i><i style="background:var(--heat-4)"></i> More</div></div>
+      <div class="scroll-x" id="heat"></div>
+      <p class="note-small" id="heatNote"></p>
+    </div>
+  </section>
+
+  <section>
+    <div class="sec-head"><h2>Library</h2><span class="muted">Tap the stars to rate a book. Type hours if your device doesn't track them.</span></div>
+    <div class="tbl-wrap"><table>
+      <thead><tr><th>Book</th><th>From</th><th class="r">Hours</th><th>Progress</th><th class="r">Highlights</th><th>Rating</th></tr></thead>
+      <tbody id="lib"></tbody>
+    </table></div>
+  </section>
+
+  <section>
+    <div class="sec-head"><h2>Highlights &amp; notes</h2><span class="muted num" id="annCount"></span></div>
+    <div class="filters">
+      <input type="search" id="q" placeholder="Search your highlights and notes" aria-label="Search highlights and notes">
+      <select id="bookFilter" class="btn" aria-label="Filter by book"></select>
+      <label class="muted"><input type="checkbox" id="onlyYear" checked> Only this year</label>
+      <label class="muted"><input type="checkbox" id="onlyNotes"> Only with my notes</label>
+    </div>
+    <div class="export">
+      <span class="eyebrow">Export</span>
+      <button class="btn small" type="button" data-exp="zip">Markdown, one file per book (.zip)</button>
+      <button class="btn small" type="button" data-exp="md">Markdown, single file</button>
+      <button class="btn small" type="button" data-exp="csv">CSV</button>
+      <button class="btn small" type="button" data-exp="json">JSON</button>
+    </div>
+    <p class="note-small">Exports include what the filters show. Markdown opens in Obsidian, Apple Notes, Notion or any notes app. On your phone, save the file to iCloud Drive or Google Drive, or open this page there and use Copy on a book.</p>
+    <div id="anns" style="display:grid;gap:22px"></div>
+  </section>
+
+  <section class="guide">
+    <h2>Getting files off your e-reader</h2>
+    <div class="tabs" role="tablist" id="tabs"></div>
+    <div id="guide"></div>
+  </section>
+</div>
+<div class="toast" id="toast" hidden></div>
+
+<script>
+(function(){
+'use strict';
+const SQLJS_URL = 'https://cdn.jsdelivr.net/npm/sql.js@1.10.3/dist/sql-asm.js';
+const JSZIP_URL = 'https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js';
+const LS_LIB = 'margins.library.v1', LS_USER = 'margins.user.v1';
+const $ = id => document.getElementById(id);
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const SRC = { boox: 'Boox', kobo: 'Kobo', kindle: 'Kindle', koreader: 'KOReader' };
+const MONTHS = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+const MONTH_IDX = {jan:0,feb:1,mar:2,apr:3,may:4,jun:5,jul:6,aug:7,sep:8,oct:9,nov:10,dec:11};
+
+function lsGet(k){ try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : null; } catch(e){ return null; } }
+function lsSet(k,v){ try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch(e){ return false; } }
+
+function normKey(title){
+  return String(title||'').toLowerCase().replace(/\(.*?\)/g,'').split(/[:;]/)[0].replace(/^(the|a|an)\s+/,'').replace(/[^\p{L}\p{N}]+/gu,'').slice(0,60) || 'untitled';
+}
+function pad(n){ return String(n).padStart(2,'0'); }
+function dayKey(d){ return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate()); }
+function toISO(d){ return d && !isNaN(d) ? d.toISOString() : null; }
+
+// ---------- state ----------
+let lib = lsGet(LS_LIB);          // {records:[...], sample:bool}
+let user = lsGet(LS_USER) || {};  // {bookKey:{rating, hours:{year:h}}}
+let measure = 'hours';
+let selectedYear = null;
+let SQL = null;
+
+// ---------- loaders ----------
+function loadScript(src){ return new Promise((res, rej) => { const s = document.createElement('script'); s.src = src; s.onload = res; s.onerror = () => rej(new Error('Could not load ' + src)); document.head.appendChild(s); }); }
+async function getSQL(){
+  if (SQL) return SQL;
+  if (!window.initSqlJs) await loadScript(SQLJS_URL);
+  SQL = await window.initSqlJs();
+  return SQL;
+}
+function q(db, sql){ const r = db.exec(sql); if (!r.length) return []; const {columns, values} = r[0]; return values.map(v => Object.fromEntries(columns.map((c,i)=>[c,v[i]]))); }
+function cols(db, t){ try { return q(db, `PRAGMA table_info(${t})`).map(r => r.name); } catch(e){ return []; } }
+function tables(db){ return q(db, "SELECT name FROM sqlite_master WHERE type IN ('table','view')").map(r=>r.name); }
+
+// ---------- parsers ----------
+function parseKobo(db){
+  const cc = cols(db,'content');
+  const has = c => cc.includes(c);
+  const sel = ['ContentID','Title','Attribution',
+    has('TimeSpentReading')?'TimeSpentReading':'0 AS TimeSpentReading',
+    has('___PercentRead')?'___PercentRead':'0 AS ___PercentRead',
+    has('ReadStatus')?'ReadStatus':'0 AS ReadStatus',
+    has('DateLastRead')?'DateLastRead':'NULL AS DateLastRead',
+    has('___NumPages')?'___NumPages':'0 AS ___NumPages',
+    has('LastTimeFinishedReading')?'LastTimeFinishedReading':'NULL AS LastTimeFinishedReading'].join(',');
+  const books = q(db, `SELECT ${sel} FROM content WHERE ContentType = 6 OR ContentType = '6'`);
+  const chapters = new Map(q(db, "SELECT ContentID, Title FROM content WHERE ContentType = 9 OR ContentType = '9'").map(r=>[r.ContentID, r.Title]));
+  const bc = cols(db,'Bookmark');
+  let marks = [];
+  if (bc.length){
+    const hid = bc.includes('Hidden') ? "AND (Hidden IS NULL OR Hidden = 'false' OR Hidden = 0)" : '';
+    const typ = bc.includes('Type') ? 'Type' : "'highlight' AS Type";
+    marks = q(db, `SELECT VolumeID, ContentID, Text, Annotation, DateCreated, ${typ} FROM Bookmark WHERE 1=1 ${hid}`);
+  }
+  const byVol = {};
+  for (const m of marks){
+    if ((m.Type||'').toLowerCase() === 'dogear') continue;
+    if (!m.Text && !m.Annotation) continue;
+    (byVol[m.VolumeID] ||= []).push({
+      text: (m.Text||'').trim(), note: (m.Annotation||'').trim(), chapter: chapters.get(m.ContentID) || '',
+      date: toISO(new Date(m.DateCreated)), page: null, loc: null
+    });
+  }
+  const out = [];
+  for (const b of books){
+    const anns = byVol[b.ContentID] || [];
+    const secs = +b.TimeSpentReading || 0, pct = +b.___PercentRead || 0;
+    if (!secs && !pct && !anns.length) continue;
+    const last = b.DateLastRead ? new Date(b.DateLastRead) : null;
+    const fin = (+b.ReadStatus === 2) ? (b.LastTimeFinishedReading ? new Date(b.LastTimeFinishedReading) : last) : null;
+    const yearSecs = {};
+    if (secs && last && !isNaN(last)) yearSecs[last.getFullYear()] = secs;  // Kobo keeps one lifetime total; credit it to the year last read
+    out.push({ source:'kobo', key: normKey(b.Title), title: b.Title, author: b.Attribution || '', seconds: secs, yearSecs, approxTime: true, days: {},
+      percent: (+b.ReadStatus === 2) ? 100 : pct, finishedAt: toISO(fin), lastRead: toISO(last), pages: +b.___NumPages || null, annotations: anns });
+  }
+  return out;
+}
+
+function parseKOReader(db){
+  const t = tables(db);
+  const statTable = t.includes('page_stat_data') ? 'page_stat_data' : (t.includes('page_stat') ? 'page_stat' : null);
+  const books = q(db, 'SELECT * FROM book');
+  const daily = statTable ? q(db, `SELECT id_book, date(start_time,'unixepoch','localtime') AS d, SUM(duration) AS s, MAX(page) AS mp, MAX(total_pages) AS tp, MAX(start_time) AS last FROM ${statTable} GROUP BY id_book, d`) : [];
+  const per = {};
+  for (const r of daily){ const p = per[r.id_book] ||= {days:{}, mp:0, tp:0, last:0}; p.days[r.d] = (p.days[r.d]||0) + (+r.s||0); p.mp = Math.max(p.mp, +r.mp||0); p.tp = Math.max(p.tp, +r.tp||0); p.last = Math.max(p.last, +r.last||0); }
+  const out = [];
+  for (const b of books){
+    const p = per[b.id] || {days:{}, mp:0, tp:0, last:+b.last_open||0};
+    const secs = Object.values(p.days).reduce((a,v)=>a+v,0) || (+b.total_read_time||0);
+    if (!secs) continue;
+    const yearSecs = {};
+    for (const [d,s] of Object.entries(p.days)){ const y = d.slice(0,4); yearSecs[y] = (yearSecs[y]||0) + s; }
+    const pages = p.tp || +b.pages || null;
+    const pct = pages ? Math.min(100, Math.round((p.mp / pages) * 100)) : 0;
+    const last = p.last ? new Date(p.last*1000) : null;
+    out.push({ source:'koreader', key: normKey(b.title), title: b.title, author: (b.authors||'').replace(/\n/g, ', '), seconds: secs, yearSecs, approxTime: false, days: p.days,
+      percent: pct, finishedAt: pct >= 97 ? toISO(last) : null, lastRead: toISO(last), pages, annotations: [] });
+  }
+  return out;
+}
+
+function parseKindleDate(s){
+  s = (s||'').trim();
+  let m = s.match(/([A-Za-z]+)\.?\s+(\d{1,2}),?\s+(\d{4}),?\s+(\d{1,2}):(\d{2})(?::(\d{2}))?\s*([AaPp][Mm])?/);
+  let mon, day, yr, h, mi, se, ap;
+  if (m){ [, mon, day, yr, h, mi, se, ap] = m; }
+  else if ((m = s.match(/(\d{1,2})\s+([A-Za-z]+)\.?\s+(\d{4}),?\s+(\d{1,2}):(\d{2})(?::(\d{2}))?\s*([AaPp][Mm])?/))){ [, day, mon, yr, h, mi, se, ap] = m; }
+  if (m && MONTH_IDX[mon.slice(0,3).toLowerCase()] != null){
+    let hh = +h; if (ap){ ap = ap.toLowerCase(); if (ap === 'pm' && hh < 12) hh += 12; if (ap === 'am' && hh === 12) hh = 0; }
+    return new Date(+yr, MONTH_IDX[mon.slice(0,3).toLowerCase()], +day, hh, +mi, +(se||0));
+  }
+  const d = new Date(s.replace(/^[A-Za-z]+,\s*/, ''));
+  return isNaN(d) ? null : d;
+}
+function parseKindle(text){
+  text = text.replace(/^﻿/, '').replace(/\r/g, '');
+  const blocks = text.split(/\n?==========\n?/);
+  const books = {};
+  for (const blk of blocks){
+    const lines = blk.split('\n');
+    while (lines.length && !lines[0].trim()) lines.shift();
+    if (lines.length < 2) continue;
+    const head = lines[0].replace(/^﻿/, '').trim();
+    const meta = lines[1].trim();
+    const body = lines.slice(2).join('\n').trim();
+    let title = head, author = '';
+    const am = head.match(/^(.*)\(([^()]*)\)\s*$/);
+    if (am){ title = am[1].trim(); author = am[2].trim(); }
+    const isBookmark = /bookmark|lesezeichen|marque-page|marcador|segnalibro/i.test(meta);
+    const isNote = /\bnote\b|notiz|nota\b/i.test(meta) && !/highlight|markierung|surlignement|subrayado|evidenziazione/i.test(meta);
+    if (isBookmark || !body) continue;
+    const page = (meta.match(/page\s+([\dIVXLCivxlc]+)/i)||[])[1] || null;
+    const lm = meta.match(/(?:location|loc\.?|position|posición|posizione)\s+(\d+)(?:-(\d+))?/i);
+    const loc = lm ? [+lm[1], +(lm[2]||lm[1])] : null;
+    const dm = meta.split('|').pop().replace(/^.*?(added on|hinzugefügt am|ajouté le|añadido el|aggiunto il)\s*/i, '');
+    const date = parseKindleDate(dm);
+    const k = normKey(title);
+    const b = books[k] ||= { title, author, hl: [], notes: [] };
+    (isNote ? b.notes : b.hl).push({ text: body, loc, page, date });
+  }
+  const out = [];
+  for (const [k, b] of Object.entries(books)){
+    // Kindle keeps the old copy when you extend a highlight: drop any highlight contained in a later, overlapping one.
+    let hl = b.hl.filter((h, i) => !b.hl.some((o, j) => j !== i && o.text.length >= h.text.length && o.text.includes(h.text) && (o.text.length > h.text.length || j > i)));
+    const anns = hl.map(h => ({ text: h.text, note: '', chapter: '', page: h.page, loc: h.loc ? h.loc[0] : null, date: toISO(h.date), _loc: h.loc }));
+    for (const n of b.notes){
+      const target = n.loc && anns.find(a => a._loc && n.loc[0] >= a._loc[0] && n.loc[0] <= a._loc[1]);
+      if (target && !target.note) target.note = n.text;
+      else anns.push({ text: '', note: n.text, chapter: '', page: n.page, loc: n.loc ? n.loc[0] : null, date: toISO(n.date) });
+    }
+    anns.forEach(a => delete a._loc);
+    anns.sort((a, c) => (a.loc||0) - (c.loc||0));
+    const dates = anns.map(a => a.date).filter(Boolean).sort();
+    out.push({ source:'kindle', key: k, title: b.title, author: b.author, seconds: 0, yearSecs: {}, approxTime: false, days: {}, percent: null, finishedAt: null,
+      lastRead: dates[dates.length-1] || null, pages: null, annotations: anns });
+  }
+  return out;
+}
+
+function parseBooxDate(s){
+  const m = (s||'').match(/(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})[ T](\d{1,2}):(\d{2})(?::(\d{2}))?/);
+  return m ? new Date(+m[1], +m[2]-1, +m[3], +m[4], +m[5], +(m[6]||0)) : null;
+}
+function parseBoox(text){
+  text = text.replace(/^﻿/, '').replace(/\r/g, '');
+  const SEP = /\n?-{5,}\n?/;
+  const lines = text.split('\n');
+  const headIdx = lines.findIndex(l => /<<.*>>/.test(l));
+  if (headIdx < 0) return [];
+  const hm = lines[headIdx].match(/<<(.*?)>>\s*(.*)$/);
+  let title = hm[1].trim(), author = (hm[2]||'').trim();
+  const anns = [];
+  if (text.includes('【Original Text】')){
+    // NeoReader v1 layout
+    const parts = text.split(SEP);
+    if (!author){ const nx = (parts[0].split('\n')[headIdx+1]||'').trim(); if (nx && !/^-+$/.test(nx)) author = nx; }
+    for (const p of parts){
+      if (!p.includes('【Original Text】')) continue;
+      const g = (a, b) => { const i = p.indexOf(a); if (i < 0) return ''; const rest = p.slice(i + a.length); const j = b ? rest.indexOf(b) : -1; return (j >= 0 ? rest.slice(0, j) : rest).trim(); };
+      const pre = p.split('【Original Text】')[0].split('\n').map(s=>s.trim()).filter(s => s && !/^Time[：:]/.test(s));
+      const tm = (p.match(/Time[：:]\s*(.*)/)||[])[1];
+      anns.push({ text: g('【Original Text】','【Annotations】') || g('【Original Text】','【Page Number】'), note: g('【Annotations】','【Page Number】'),
+        chapter: pre[pre.length-1] || '', page: (g('【Page Number】','\n').match(/\d+/)||[null])[0], loc: null, date: toISO(parseBooxDate(tm)) });
+    }
+  } else {
+    const body = lines.slice(headIdx+1).join('\n');
+    let chapter = '';
+    for (const chunk of body.split(SEP)){
+      const ls = chunk.split('\n').filter(l => l.trim() !== '');
+      if (!ls.length) continue;
+      let metaI = ls.findIndex(l => /\|\s*Page No\.?|^\d{4}[-/.]\d{1,2}[-/.]\d{1,2}/i.test(l));
+      if (metaI < 0) continue;
+      if (metaI > 0) chapter = ls.slice(0, metaI).join(' ').trim();
+      const meta = ls[metaI];
+      const rest = ls.slice(metaI+1).join('\n');
+      const [hl, ...noteParts] = rest.split(/【(?:Note|Annotation|Annotations|批注|笔记)】/);
+      anns.push({ text: hl.trim(), note: noteParts.join('\n').trim(), chapter, page: (meta.match(/Page No\.?\s*[:：]?\s*(\d+)/i)||[])[1] || null, loc: null, date: toISO(parseBooxDate(meta)) });
+    }
+  }
+  const good = anns.filter(a => a.text || a.note);
+  if (!good.length) return [];
+  const dates = good.map(a=>a.date).filter(Boolean).sort();
+  return [{ source:'boox', key: normKey(title), title, author, seconds: 0, yearSecs: {}, approxTime: false, days: {}, percent: null, finishedAt: null,
+    lastRead: dates[dates.length-1] || null, pages: null, annotations: good }];
+}
+
+async function importFile(file){
+  const buf = new Uint8Array(await file.arrayBuffer());
+  const head = new TextDecoder().decode(buf.slice(0, 16));
+  if (head.startsWith('SQLite format 3')){
+    const S = await getSQL();
+    const db = new S.Database(buf);
+    try {
+      const t = tables(db);
+      if (t.includes('Bookmark') && t.includes('content')) return { kind:'kobo', records: parseKobo(db) };
+      if (t.includes('book') && (t.includes('page_stat_data') || t.includes('page_stat'))) return { kind:'koreader', records: parseKOReader(db) };
+      throw new Error("This database isn't one e-reader-stats can read. Use KoboReader.sqlite or KOReader's statistics.sqlite3.");
+    } finally { db.close(); }
+  }
+  const text = new TextDecoder('utf-8').decode(buf);
+  if (/==========/.test(text) && /\|/.test(text)) return { kind:'kindle', records: parseKindle(text) };
+  if (/<<.*>>/.test(text)) return { kind:'boox', records: parseBoox(text) };
+  throw new Error("This doesn't look like My Clippings.txt or a Boox notes export.");
+}
+
+function mergeRecords(kind, recs){
+  if (!lib || lib.sample) lib = { records: [] };
+  if (kind === 'kobo' || kind === 'koreader' || kind === 'kindle'){
+    // these files hold the whole device history, so they replace the previous import of the same kind
+    lib.records = lib.records.filter(r => r.source !== kind);
+  } else {
+    const keys = new Set(recs.map(r => r.key));
+    lib.records = lib.records.filter(r => !(r.source === kind && keys.has(r.key)));
+  }
+  lib.records.push(...recs);
+  lib.sample = false;
+  if (!lsSet(LS_LIB, lib)) log('Your library is too big to remember in this browser, so it will be cleared when you close the page.', true);
+}
+
+// ---------- model ----------
+function buildBooks(){
+  const map = new Map();
+  for (const r of (lib?.records || [])){
+    let b = map.get(r.key);
+    if (!b){ b = { key: r.key, title: r.title, author: r.author, sources: new Set(), seconds: 0, yearSecs: {}, approxYears: new Set(), days: {}, percent: null, finishedAt: null, lastRead: null, pages: null, annotations: [] }; map.set(r.key, b); }
+    b.sources.add(r.source);
+    if (!b.author && r.author) b.author = r.author;
+    if (r.title.length > b.title.length && r.source !== 'kindle') b.title = r.title;
+    // time: prefer the source with day-level detail (KOReader) for a year; otherwise take the largest
+    for (const [y, s] of Object.entries(r.yearSecs || {})){
+      const prevExact = b.yearSecs[y] != null && !b.approxYears.has(y);
+      if (!r.approxTime){ b.yearSecs[y] = Math.max(prevExact ? b.yearSecs[y] : 0, s); b.approxYears.delete(y); }
+      else if (!prevExact){ b.yearSecs[y] = Math.max(b.yearSecs[y]||0, s); b.approxYears.add(y); }
+    }
+    b.seconds = Math.max(b.seconds, r.seconds || 0);
+    for (const [d, s] of Object.entries(r.days || {})) b.days[d] = Math.max(b.days[d]||0, s);
+    if (r.percent != null) b.percent = Math.max(b.percent || 0, r.percent);
+    if (r.finishedAt && (!b.finishedAt || r.finishedAt > b.finishedAt)) b.finishedAt = r.finishedAt;
+    if (r.lastRead && (!b.lastRead || r.lastRead > b.lastRead)) b.lastRead = r.lastRead;
+    b.pages = b.pages || r.pages;
+    for (const a of r.annotations) b.annotations.push({ ...a, source: r.source });
+  }
+  for (const b of map.values()){
+    // same highlight imported from two devices → keep one
+    const seen = new Set();
+    b.annotations = b.annotations.filter(a => { const k = (a.text + '|' + a.note).toLowerCase().replace(/\s+/g,' ').slice(0, 120); if (seen.has(k)) return false; seen.add(k); return true; });
+    b.annotations.sort((a, c) => (+a.page||0) - (+c.page||0) || (a.loc||0) - (c.loc||0) || String(a.date).localeCompare(String(c.date)));
+  }
+  return [...map.values()];
+}
+const inYear = (iso, y) => !!iso && iso.slice(0,4) === String(y);
+function userFor(k){ return user[k] || {}; }
+function hoursFor(b, y){
+  const u = userFor(b.key);
+  if (u.hours && u.hours[y] != null && u.hours[y] !== '') return { h: +u.hours[y], kind: 'manual' };
+  const s = b.yearSecs[y] || 0;
+  if (!s) return { h: 0, kind: 'none' };
+  return { h: s / 3600, kind: b.approxYears.has(String(y)) ? 'approx' : 'exact' };
+}
+function yearView(books, y){
+  return books.map(b => {
+    const anns = b.annotations.filter(a => inYear(a.date, y));
+    const hrs = hoursFor(b, y);
+    const daysY = Object.fromEntries(Object.entries(b.days).filter(([d]) => d.startsWith(String(y))));
+    const active = hrs.h > 0 || anns.length > 0 || inYear(b.lastRead, y) || inYear(b.finishedAt, y);
+    return { ...b, y, annsY: anns, hl: anns.filter(a => a.text).length, notes: anns.filter(a => a.note).length, hours: hrs.h, hoursKind: hrs.kind, daysY,
+      finishedY: inYear(b.finishedAt, y), rating: userFor(b.key).rating || 0, active };
+  }).filter(b => b.active);
+}
+function score(view){
+  const max = (f) => Math.max(1e-9, ...view.map(f));
+  const mHl = max(b => b.hl + 2*b.notes), mH = max(b => b.hours), mD = max(b => b.pages ? (b.hl + b.notes) / b.pages : 0);
+  return view.map(b => {
+    const parts = {
+      engage: 0.45 * (b.hl + 2*b.notes) / mHl,
+      time: 0.30 * b.hours / mH,
+      finish: 0.15 * (b.finishedY || (b.percent||0) >= 97 ? 1 : (b.percent||0) / 100 * 0.5),
+      density: 0.10 * (b.pages ? (b.hl + b.notes) / b.pages / mD : 0)
+    };
+    let s = Object.values(parts).reduce((a,v)=>a+v,0);
+    if (b.rating) s = 0.55 * (b.rating / 5) + 0.45 * s;
+    let reason;
+    if (b.rating === 5) reason = `You gave it 5 stars`;
+    else if (parts.engage >= parts.time && b.hl + b.notes > 0) reason = `${b.hl} highlight${b.hl===1?'':'s'}${b.notes ? ` and ${b.notes} note${b.notes===1?'':'s'}` : ''}, more than you marked in almost anything else`;
+    else if (b.hours > 0) reason = `${fmtH(b.hours)} spent with it`;
+    else reason = b.finishedY ? 'You finished it' : 'You kept coming back to it';
+    if (b.rating && b.rating < 5) reason += ` · you rated it ${b.rating}★`;
+    return { ...b, score: s, reason };
+  }).sort((a, c) => c.score - a.score);
+}
+function fmtH(h){ if (!h) return '0 h'; if (h < 1) return Math.round(h*60) + ' min'; return (h < 10 ? h.toFixed(1) : Math.round(h)) + ' h'; }
+
+// ---------- render ----------
+function render(){
+  const books = buildBooks();
+  const years = new Set();
+  for (const b of books){
+    Object.keys(b.yearSecs).forEach(y => years.add(+y));
+    b.annotations.forEach(a => a.date && years.add(+a.date.slice(0,4)));
+    if (b.lastRead) years.add(+b.lastRead.slice(0,4));
+  }
+  const now = new Date().getFullYear();
+  if (!years.size) years.add(now);
+  const ys = [...years].filter(y => y > 1990 && y <= now + 1).sort((a,b) => b-a);
+  if (!selectedYear || !ys.includes(selectedYear)) selectedYear = ys.includes(now) ? now : ys[0];
+  $('year').innerHTML = ys.map(y => `<option value="${y}" ${y===selectedYear?'selected':''}>${y}</option>`).join('');
+  $('sampleBanner').hidden = !lib?.sample;
+  $('clearHint').textContent = lib?.sample ? '' : `${books.length} book${books.length===1?'':'s'} saved in this browser only.`;
+  $('clearBtn').hidden = !!lib?.sample;
+
+  const y = selectedYear;
+  const view = score(yearView(books, y));
+  renderHero(view, y);
+  renderFav(view);
+  renderMonths(view, y);
+  renderHeat(view, y);
+  renderLib(view, y);
+  renderAnns(books, y);
+}
+
+function renderHero(view, y){
+  const finished = view.filter(b => b.finishedY).length;
+  const hours = view.reduce((a,b) => a + b.hours, 0);
+  const hl = view.reduce((a,b) => a + b.hl, 0), notes = view.reduce((a,b) => a + b.notes, 0);
+  const days = activeDays(view, y);
+  const streak = longestStreak(days);
+  $('heroEyebrow').textContent = lib?.sample ? `Sample · ${y} in reading` : `Your ${y} in reading`;
+  $('lede').innerHTML = view.length
+    ? `In ${y} you read <b>${view.length}</b> book${view.length===1?'':'s'}, finished <b>${finished}</b>${hours ? `, and spent <b>${Math.round(hours)}</b> hour${Math.round(hours)===1?'':'s'} with them` : ''}.`
+    : `Nothing read in ${y} yet. Import your files to begin.`;
+  const sessions = view.reduce((a,b)=>a+Object.keys(b.daysY).length,0);
+  const exactSecs = view.reduce((a,b)=>a+Object.values(b.daysY).reduce((x,s)=>x+s,0),0);
+  const stat = (v, l) => `<div class="stat"><span class="v">${v}</span><span class="eyebrow">${l}</span></div>`;
+  $('stats').innerHTML = [
+    stat(view.length, 'Books read'), stat(finished, 'Finished'), stat(hours ? Math.round(hours) : '—', 'Hours'),
+    stat(hl, 'Highlights'), stat(notes, 'Notes'), stat(streak ? streak + ' d' : '—', 'Best streak'),
+    sessions ? stat(Math.round(exactSecs/60/sessions) + ' m', 'Avg. day') : ''
+  ].join('');
+  const kinds = new Set(view.map(b => b.hoursKind));
+  const msgs = [];
+  if (kinds.has('approx')) msgs.push('Kobo stores one lifetime total per book, so its hours count toward the year you last opened the book.');
+  const noTime = view.filter(b => b.hoursKind === 'none' && (b.sources.has('boox') || b.sources.has('kindle'))).length;
+  if (noTime) msgs.push(`${noTime} book${noTime===1?' has':'s have'} no reading time, because the Boox and Kindle exports don't include it. Add hours in the Library table, or use KOReader for exact tracking.`);
+  $('hoursNote').textContent = msgs.join(' ');
+}
+
+function bestQuote(b){
+  const withNote = b.annsY.filter(a => a.text && a.note);
+  const pool = (withNote.length ? withNote : b.annsY.filter(a => a.text)).filter(a => a.text.length < 320);
+  return pool.sort((a,c) => c.text.length - a.text.length)[0] || b.annsY.find(a => a.text) || null;
+}
+function renderFav(view){
+  const top = view[0];
+  if (!top){ $('favTop').innerHTML = '<p class="muted">Once you import some books, your favourite shows up here.</p>'; $('favList').innerHTML = ''; return; }
+  const qt = bestQuote(top);
+  $('favTop').innerHTML = `<div class="fav-top">
+    <div class="eyebrow">Your favourite of ${top.y}</div>
+    <div><div class="t">${esc(top.title)}</div><div class="muted">${esc(top.author)}</div></div>
+    ${qt ? `<p class="quote"><mark>${esc(qt.text)}</mark></p>${qt.note ? `<p class="reason">Your note: ${esc(qt.note)}</p>` : ''}` : ''}
+    <p class="reason">Why: ${esc(top.reason)}.</p></div>`;
+  const mx = top.score || 1;
+  $('favList').innerHTML = view.slice(1, 5).map((b, i) => `<li><span class="rank num">${i+2}</span>
+    <div class="ti">${esc(b.title)}<div class="ba">${esc(b.reason)}</div></div>
+    <div class="meter" title="Score ${Math.round(b.score*100)}"><i style="width:${Math.round(b.score/mx*100)}%"></i></div></li>`).join('');
+}
+
+function activeDays(view, y){
+  const days = {};
+  for (const b of view){
+    for (const [d, s] of Object.entries(b.daysY)){ (days[d] ||= {s:0,h:0}).s += s; }
+    for (const a of b.annsY){ const d = dayKey(new Date(a.date)); if (d.startsWith(String(y))) (days[d] ||= {s:0,h:0}).h += 1; }
+  }
+  return days;
+}
+function longestStreak(days){
+  const ks = Object.keys(days).sort(); let best = 0, cur = 0, prev = null;
+  for (const k of ks){ const d = new Date(k + 'T12:00:00'); cur = (prev && (d - prev) / 864e5 < 1.5) ? cur + 1 : 1; best = Math.max(best, cur); prev = d; }
+  return best;
+}
+
+function renderMonths(view, y){
+  const vals = new Array(12).fill(0);
+  let note = '';
+  if (measure === 'hours'){
+    for (const b of view){
+      const dayEntries = Object.entries(b.daysY);
+      if (dayEntries.length && b.hoursKind === 'exact'){ for (const [d, s] of dayEntries) vals[+d.slice(5,7)-1] += s/3600; }
+      else if (b.hours){
+        // no day detail: spread the hours across the months you highlighted in, or the month last read
+        const months = b.annsY.map(a => new Date(a.date).getMonth());
+        if (months.length) months.forEach(m => vals[m] += b.hours / months.length);
+        else if (b.lastRead) vals[new Date(b.lastRead).getMonth()] += b.hours;
+        note = 'Months are estimated for books without day-by-day tracking.';
+      }
+    }
+  } else {
+    for (const b of view) for (const a of b.annsY) vals[new Date(a.date).getMonth()] += 1;
+  }
+  const W = 720, H = 200, pl = 34, pr = 8, pt = 12, pb = 24;
+  const mx = Math.max(...vals);
+  const step = niceStep(mx || 1);
+  const top = Math.max(step, Math.ceil((mx || 1) / step) * step);
+  const bw = (W - pl - pr) / 12;
+  const yS = v => pt + (H - pt - pb) * (1 - v / top);
+  let g = '';
+  for (let v = 0; v <= top + 1e-9; v += step){ g += `<line x1="${pl}" x2="${W-pr}" y1="${yS(v)}" y2="${yS(v)}" stroke="var(--rule)" stroke-width="1"/><text x="${pl-6}" y="${yS(v)+3}" text-anchor="end">${+v.toFixed(1)}</text>`; }
+  const bars = vals.map((v, i) => {
+    const x = pl + i*bw + bw*0.18, w = bw*0.64, yy = yS(v), h = H - pb - yy;
+    const lab = measure === 'hours' ? fmtH(v) : `${Math.round(v)} highlight${Math.round(v)===1?'':'s'}`;
+    return `<rect x="${x}" y="${yy}" width="${w}" height="${Math.max(0,h)}" rx="2" fill="var(--accent)"><title>${MONTHS[i]}: ${lab}</title></rect><text x="${x+w/2}" y="${H-8}" text-anchor="middle">${MONTHS[i]}</text>`;
+  }).join('');
+  $('months').innerHTML = `<svg viewBox="0 0 ${W} ${H}" width="100%" style="min-width:520px" role="img" aria-label="${measure === 'hours' ? 'Hours' : 'Highlights'} per month in ${y}">${g}${bars}</svg>` + (note ? `<p class="note-small">${note}</p>` : '');
+}
+function niceStep(mx){ const raw = mx / 4; const p = Math.pow(10, Math.floor(Math.log10(raw))); const n = raw / p; return (n <= 1 ? 1 : n <= 2 ? 2 : n <= 5 ? 5 : 10) * p; }
+
+function renderHeat(view, y){
+  const days = activeDays(view, y);
+  const start = new Date(y, 0, 1); const offset = start.getDay();
+  const cell = 12, gap = 3, pl = 24, pt = 16;
+  const vals = Object.values(days).map(d => d.s ? d.s/60 : d.h*5);
+  const mx = Math.max(1, ...vals);
+  let out = '';
+  const end = new Date(y, 11, 31);
+  for (let d = new Date(start); d <= end; d.setDate(d.getDate()+1)){
+    const idx = Math.round((d - start)/864e5) + offset;
+    const col = Math.floor(idx / 7), row = idx % 7;
+    const k = dayKey(d), info = days[k];
+    let lvl = 0;
+    if (info){ const v = info.s ? info.s/60 : info.h*5; lvl = Math.min(4, 1 + Math.floor((v / mx) * 3.999)); }
+    const label = info ? `${d.toDateString()}: ${info.s ? Math.round(info.s/60) + ' min read' : ''}${info.s && info.h ? ' · ' : ''}${info.h ? info.h + ' highlight' + (info.h===1?'':'s') : ''}` : d.toDateString();
+    out += `<rect x="${pl + col*(cell+gap)}" y="${pt + row*(cell+gap)}" width="${cell}" height="${cell}" rx="2" fill="var(--heat-${lvl})"><title>${esc(label)}</title></rect>`;
+    if (d.getDate() === 1) out += `<text x="${pl + col*(cell+gap)}" y="10">${MONTHS[d.getMonth()]}</text>`;
+  }
+  ['','Mon','','Wed','','Fri',''].forEach((t, i) => { if (t) out += `<text x="0" y="${pt + i*(cell+gap) + 10}">${t}</text>`; });
+  const W = pl + 54*(cell+gap), H = pt + 7*(cell+gap);
+  $('heat').innerHTML = `<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="Days you read in ${y}">${out}</svg>`;
+  const n = Object.keys(days).length;
+  $('heatNote').textContent = `${n} day${n===1?'':'s'} with reading or highlighting. Darker squares mean more minutes read (KOReader) or more highlights (Boox, Kobo, Kindle).`;
+}
+
+function renderLib(view, y){
+  const rows = [...view].sort((a,c) => (c.hours - a.hours) || (c.hl - a.hl));
+  if (!rows.length){ $('lib').innerHTML = `<tr><td colspan="6" class="muted">No books for ${y}.</td></tr>`; return; }
+  $('lib').innerHTML = rows.map(b => {
+    const pct = b.percent == null ? null : Math.round(b.percent);
+    const hv = b.hoursKind === 'manual' ? b.hours : (b.hours ? +b.hours.toFixed(1) : '');
+    return `<tr>
+      <td><div class="bt">${esc(b.title)}</div><div class="ba">${esc(b.author)}${b.finishedY ? ' · finished' : ''}</div></td>
+      <td><div class="chips">${[...b.sources].map(s => `<span class="chip">${SRC[s]}</span>`).join('')}</div></td>
+      <td class="r"><input class="hrs" type="number" min="0" step="0.5" inputmode="decimal" id="h-${esc(b.key)}" data-key="${esc(b.key)}" value="${hv}" placeholder="—" aria-label="Hours for ${esc(b.title)}" title="${b.hoursKind === 'approx' ? 'Lifetime total from Kobo' : b.hoursKind === 'manual' ? 'Entered by you' : b.hoursKind === 'exact' ? 'Tracked by KOReader' : 'Not tracked; type your own'}"></td>
+      <td>${pct == null ? '<span class="muted">—</span>' : `<span class="prog"><i style="width:${pct}%"></i></span> <span class="num muted">${pct}%</span>`}</td>
+      <td class="r num">${b.hl}${b.notes ? ` <span class="muted">+${b.notes} notes</span>` : ''}</td>
+      <td><span class="stars" data-key="${esc(b.key)}">${[1,2,3,4,5].map(n => `<button type="button" data-n="${n}" class="${n <= b.rating ? 'on' : ''}" aria-label="${n} star${n>1?'s':''}">★</button>`).join('')}</span></td>
+    </tr>`;
+  }).join('');
+}
+
+let annFiltered = [];
+function filteredAnns(books, y){
+  const term = $('q').value.trim().toLowerCase();
+  const bk = $('bookFilter').value, onlyY = $('onlyYear').checked, onlyN = $('onlyNotes').checked;
+  return books.map(b => ({ ...b, list: b.annotations.filter(a =>
+      (!onlyY || inYear(a.date, y)) && (!onlyN || a.note) && (!term || (a.text + ' ' + a.note + ' ' + a.chapter).toLowerCase().includes(term))) }))
+    .filter(b => b.list.length && (!bk || b.key === bk))
+    .sort((a, c) => c.list.length - a.list.length);
+}
+function renderAnns(books, y){
+  const sel = $('bookFilter').value;
+  const withAnns = books.filter(b => b.annotations.length).sort((a,c) => a.title.localeCompare(c.title));
+  $('bookFilter').innerHTML = `<option value="">All books</option>` + withAnns.map(b => `<option value="${esc(b.key)}" ${b.key===sel?'selected':''}>${esc(b.title)}</option>`).join('');
+  annFiltered = filteredAnns(books, y);
+  const total = annFiltered.reduce((a,b) => a + b.list.length, 0);
+  $('annCount').textContent = `${total} shown`;
+  if (!annFiltered.length){ $('anns').innerHTML = '<p class="muted">No highlights match. Try turning off "Only this year".</p>'; return; }
+  $('anns').innerHTML = annFiltered.map((b, i) => `<div class="book-notes">
+    <div class="bn-head"><div><h3>${esc(b.title)}</h3><span class="ba">${esc(b.author)} · ${b.list.length} highlight${b.list.length===1?'':'s'}</span></div>
+      <span><button class="btn small" type="button" data-copy="${i}">Copy</button> <button class="btn small" type="button" data-savebook="${i}">Save .md</button></span></div>
+    ${b.list.slice(0, 60).map(a => `<div class="ann">
+      ${a.text ? `<p class="quote"><mark>${esc(a.text)}</mark></p>` : ''}
+      ${a.note ? `<p class="mynote">${esc(a.note)}</p>` : ''}
+      <span class="meta">${[a.chapter, a.page ? 'p. ' + a.page : (a.loc ? 'loc. ' + a.loc : ''), a.date ? new Date(a.date).toLocaleDateString() : '', SRC[a.source]].filter(Boolean).map(esc).join(' · ')}</span>
+    </div>`).join('')}
+    ${b.list.length > 60 ? `<p class="muted">…and ${b.list.length - 60} more. Every one is included when you export.</p>` : ''}
+  </div>`).join('');
+}
+
+// ---------- export ----------
+function bookMd(b){
+  const lines = [`# ${b.title}`, ''];
+  if (b.author) lines.push(`*${b.author}*`, '');
+  lines.push(`Exported from e-reader-stats on ${new Date().toLocaleDateString()} · ${b.list.length} highlights · source: ${[...b.sources].map(s=>SRC[s]).join(', ')}`, '');
+  let ch = null;
+  for (const a of b.list){
+    if (a.chapter && a.chapter !== ch){ lines.push(`## ${a.chapter}`, ''); ch = a.chapter; }
+    if (a.text) lines.push(a.text.split('\n').map(l => '> ' + l).join('\n'), '');
+    if (a.note) lines.push(`**Note:** ${a.note}`, '');
+    const meta = [a.page ? 'p. ' + a.page : (a.loc ? 'loc. ' + a.loc : ''), a.date ? a.date.slice(0,10) : ''].filter(Boolean).join(' · ');
+    if (meta) lines.push(`<sub>${meta}</sub>`, '');
+    lines.push('---', '');
+  }
+  return lines.join('\n');
+}
+function csvCell(v){ v = String(v == null ? '' : v); return /[",\n]/.test(v) ? '"' + v.replace(/"/g,'""') + '"' : v; }
+function safeName(s){ return String(s).replace(/[\\/:*?"<>|]+/g, '').replace(/\s+/g, ' ').trim().slice(0, 80) || 'Untitled'; }
+
+let downloads;
+const dlReady = (window.claude && window.claude.use) ? window.claude.use('downloads').then(d => (downloads = d)).catch(() => null) : Promise.resolve(null);
+async function save(filename, data){
+  try {
+    if (downloads){ await downloads.save({ filename, data }); toast(`Saved ${filename}`); return; }
+    if (!(window.claude && window.claude.use)){
+      const url = URL.createObjectURL(data instanceof Blob ? data : new Blob([data]));
+      const a = document.createElement('a'); a.href = url; a.download = filename; document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 4000); toast(`Saved ${filename}`); return;
+    }
+    toast('Saving files is not available here. Use Copy on a book instead.');
+  } catch(e){
+    const code = e && e.code;
+    if (code === 'declined') toast('Save cancelled.');
+    else if (code === 'host_unavailable') toast('This app cannot save files. Open the page in a browser to save, or use Copy.');
+    else if (code === 'rate_limited') toast('A save is already waiting for you. Try again in a moment.');
+    else toast('Could not save the file. Use Copy on a book instead.');
+  }
+}
+async function doExport(kind){
+  if (!annFiltered.length){ toast('Nothing to export. Loosen the filters first.'); return; }
+  const stamp = new Date().toISOString().slice(0,10);
+  if (kind === 'md') return save(`e-reader-stats-highlights-${stamp}.md`, annFiltered.map(bookMd).join('\n\n'));
+  if (kind === 'json') return save(`e-reader-stats-highlights-${stamp}.json`, JSON.stringify(annFiltered.map(b => ({ title: b.title, author: b.author, highlights: b.list.map(({source, ...a}) => ({...a, device: SRC[source]})) })), null, 2));
+  if (kind === 'csv'){
+    const rows = [['Book','Author','Highlight','Note','Chapter','Page','Location','Date','Device']];
+    for (const b of annFiltered) for (const a of b.list) rows.push([b.title, b.author, a.text, a.note, a.chapter, a.page, a.loc, a.date ? a.date.slice(0,10) : '', SRC[a.source]]);
+    return save(`e-reader-stats-highlights-${stamp}.csv`, '﻿' + rows.map(r => r.map(csvCell).join(',')).join('\r\n'));
+  }
+  if (kind === 'zip'){
+    try { if (!window.JSZip) await loadScript(JSZIP_URL); } catch(e){ toast('Could not load the zip tool. Try the single-file Markdown export.'); return; }
+    const zip = new window.JSZip(); const used = new Set();
+    for (const b of annFiltered){ let n = safeName(b.title), k = n, i = 2; while (used.has(k)) k = `${n} (${i++})`; used.add(k); zip.file(`${k}.md`, bookMd(b)); }
+    const blob = await zip.generateAsync({ type: 'blob' });
+    return save(`e-reader-stats-highlights-${stamp}.zip`, blob);
+  }
+}
+
+// ---------- ui helpers ----------
+let toastT;
+function toast(msg){ const t = $('toast'); t.textContent = msg; t.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => t.hidden = true, 3200); }
+function log(msg, bad){ const p = document.createElement('div'); p.className = bad ? 'bad' : 'ok'; p.textContent = msg; $('log').prepend(p); }
+
+async function handleFiles(files){
+  $('drop').hidden = false;
+  for (const f of files){
+    try {
+      const { kind, records } = await importFile(f);
+      if (!records.length){ log(`${f.name}: read it, but found no books with reading or highlights.`, true); continue; }
+      mergeRecords(kind, records);
+      const n = records.reduce((a, r) => a + r.annotations.length, 0);
+      const h = records.reduce((a, r) => a + r.seconds, 0) / 3600;
+      log(`${f.name} (${SRC[kind]}): ${records.length} book${records.length===1?'':'s'}, ${n} highlight${n===1?'':'s'}${h ? `, ${Math.round(h)} h of reading` : ''}.`);
+    } catch(e){ log(`${f.name}: ${e.message || e}`, true); }
+  }
+  render();
+}
+
+// ---------- guide ----------
+const GUIDES = {
+  Boox: `<ol>
+    <li>Open a book in <b>NeoReader</b>, tap the centre, then <b>Contents → Annotations</b>.</li>
+    <li>Select all, tap <b>Export</b>, choose <b>Export to local storage</b> (or send to cloud, email, or BOOXDrop).</li>
+    <li>The .txt files go into a <code>note</code> folder on the device. Copy them over USB or BOOXDrop and import them here. You can pick several at once.</li>
+    <li><b>Reading time:</b> NeoReader keeps its own stats but doesn't export them. For real hours, read in the KOReader app on your Boox, or type your hours in the Library table.</li></ol>`,
+  Kobo: `<ol>
+    <li>Plug your Kobo into a computer with USB and tap <b>Connect</b>.</li>
+    <li>Turn on hidden files, then open the <code>.kobo</code> folder on the KOBOeReader drive.</li>
+    <li>Import <code>KoboReader.sqlite</code>. It has every book's time, progress, highlights and notes.</li>
+    <li>Kobo keeps one total time per book, so hours count toward the year you last read it.</li></ol>`,
+  Kindle: `<ol>
+    <li>Plug your Kindle into a computer with USB.</li>
+    <li>Open the <code>documents</code> folder and import <code>My Clippings.txt</code>.</li>
+    <li>It has highlights and notes for every book, including sideloaded ones. Some store books cap how much you can clip.</li>
+    <li>Kindle doesn't save reading time to the device. Type hours yourself, or check the Kindle app's Reading Insights.</li></ol>`,
+  'On the reader': `<ol>
+    <li><b>Boox:</b> open this page's link in the Boox browser (or Chrome) and tap <b>E-ink mode</b>. Then tap <b>Import files</b> and pick the notes straight from the <code>note</code> folder, or <code>koreader/settings/statistics.sqlite3</code>. You don't need a computer.</li>
+    <li>Add the page to your home screen so it opens like an app. It remembers your library and ratings on that device.</li>
+    <li><b>Kobo and Kindle:</b> their built-in browsers are too limited for this page. Import on your phone or laptop instead. If you use KOReader there, its own <b>Reading statistics</b> menu shows similar numbers on the device.</li></ol>`,
+  KOReader: `<ol>
+    <li>KOReader runs on Boox (Android), Kobo and Kindle, and it has the most detailed stats.</li>
+    <li>Find <code>statistics.sqlite3</code> in <code>koreader/settings/</code>. On Android it's in the <code>koreader</code> folder on internal storage.</li>
+    <li>Import it to get exact minutes per day, streaks and a real reading calendar.</li></ol>`
+};
+function renderGuide(name){
+  $('tabs').innerHTML = Object.keys(GUIDES).map(k => `<button type="button" role="tab" aria-selected="${k===name}" data-tab="${k}">${k}</button>`).join('');
+  $('guide').innerHTML = GUIDES[name];
+}
+
+// ---------- sample library ----------
+function sampleLibrary(){
+  let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const Y = new Date().getFullYear();
+  const B = [
+    ['Meditations','Marcus Aurelius', 'koreader', 254, [1,3], ['You have power over your mind, not outside events. Realize this, and you will find strength.','The happiness of your life depends upon the quality of your thoughts.','Waste no more time arguing about what a good man should be. Be one.','Very little is needed to make a happy life; it is all within yourself, in your way of thinking.'], ['Pin this above the desk.','']],
+    ['Walden','Henry David Thoreau', 'kobo', 352, [3,5], ['I went to the woods because I wished to live deliberately, to front only the essential facts of life.','Our life is frittered away by detail. Simplify, simplify.','The mass of men lead lives of quiet desperation.'], ['The whole book in one line.']],
+    ['Pride and Prejudice','Jane Austen', 'kindle', 432, [5,6], ['It is a truth universally acknowledged, that a single man in possession of a good fortune, must be in want of a wife.','I could easily forgive his pride, if he had not mortified mine.'], ['']],
+    ['Little Women','Louisa May Alcott', 'boox', 500, [6,8], ["I'm not afraid of storms, for I'm learning how to sail my ship.",'Christmas won\'t be Christmas without any presents.','Love is the only thing that we can carry with us when we go, and it makes the end so easy.','Watch and pray, dear, never get tired of trying.'], ['Jo, always Jo.','','Cried a little here.']],
+    ['Frankenstein','Mary Shelley', 'koreader', 280, [9,10], ['Beware; for I am fearless, and therefore powerful.','Nothing is so painful to the human mind as a great and sudden change.'], ['']],
+    ['The Great Gatsby','F. Scott Fitzgerald', 'boox', 180, [10,11], ['So we beat on, boats against the current, borne back ceaselessly into the past.','I was within and without, simultaneously enchanted and repelled by the inexhaustible variety of life.'], ['Last line. Perfect.']],
+    ['Moby-Dick','Herman Melville', 'kindle', 720, [11,11], ['Call me Ishmael.'], ['']]
+  ];
+  const records = B.map(([title, author, source, pages, [m0, m1], quotes, notes], bi) => {
+    const days = {}, yearSecs = {};
+    let secs = 0;
+    const finished = m1 < 11 || bi === 0;
+    if (source === 'koreader' || source === 'kobo'){
+      for (let m = m0; m <= m1; m++) for (let d = 1; d <= 28; d++) if (rnd() < 0.55){ const s = Math.round(900 + rnd()*3600); secs += s; if (source === 'koreader') days[`${Y}-${pad(m)}-${pad(d)}`] = s; }
+      yearSecs[Y] = secs;
+    }
+    const anns = quotes.map((t, i) => ({ text: t, note: notes[i] || '', chapter: '', page: Math.round(pages * (i+1)/(quotes.length+1)), loc: null,
+      date: toISO(new Date(Y, m0 - 1 + Math.floor(rnd() * (m1 - m0 + 1)), 1 + Math.floor(rnd()*27), 21, 10)) }));
+    return { source, key: normKey(title), title, author, seconds: secs, yearSecs, approxTime: source === 'kobo', days,
+      percent: finished ? 100 : 40 + Math.round(rnd()*40), finishedAt: finished ? toISO(new Date(Y, m1-1, 27)) : null,
+      lastRead: toISO(new Date(Y, m1-1, 27)), pages: source === 'kindle' || source === 'boox' ? null : pages, annotations: anns };
+  });
+  return { records, sample: true };
+}
+
+// ---------- events ----------
+$('year').addEventListener('change', e => { selectedYear = +e.target.value; render(); });
+const openImport = () => { $('drop').hidden = false; $('drop').scrollIntoView({ behavior: 'smooth', block: 'center' }); };
+$('importBtn').addEventListener('click', openImport);
+$('bannerImport').addEventListener('click', openImport);
+$('file').addEventListener('change', e => { handleFiles([...e.target.files]); e.target.value = ''; });
+['dragenter','dragover'].forEach(ev => document.addEventListener(ev, e => { e.preventDefault(); $('drop').hidden = false; $('drop').classList.add('over'); }));
+['dragleave','drop'].forEach(ev => document.addEventListener(ev, e => { e.preventDefault(); if (ev === 'drop' || e.target === $('drop')) $('drop').classList.remove('over'); }));
+document.addEventListener('drop', e => { if (e.dataTransfer && e.dataTransfer.files.length) handleFiles([...e.dataTransfer.files]); });
+let clearArmed = false;
+$('clearBtn').addEventListener('click', () => {
+  if (!clearArmed){ clearArmed = true; $('clearBtn').textContent = 'Tap again to clear'; setTimeout(() => { clearArmed = false; $('clearBtn').textContent = 'Clear my library'; }, 4000); return; }
+  clearArmed = false; $('clearBtn').textContent = 'Clear my library';
+  try { localStorage.removeItem(LS_LIB); } catch(e){}
+  lib = sampleLibrary(); $('log').innerHTML = ''; render(); toast('Library cleared.');
+});
+$('mHours').addEventListener('click', () => { measure = 'hours'; $('mHours').setAttribute('aria-pressed','true'); $('mHl').setAttribute('aria-pressed','false'); render(); });
+$('mHl').addEventListener('click', () => { measure = 'hl'; $('mHl').setAttribute('aria-pressed','true'); $('mHours').setAttribute('aria-pressed','false'); render(); });
+$('lib').addEventListener('click', e => {
+  const btn = e.target.closest('.stars button'); if (!btn) return;
+  const k = btn.parentElement.dataset.key, n = +btn.dataset.n;
+  const u = user[k] ||= {}; u.rating = (u.rating === n) ? 0 : n; lsSet(LS_USER, user); render();
+});
+$('lib').addEventListener('change', e => {
+  const inp = e.target.closest('.hrs'); if (!inp) return;
+  const u = user[inp.dataset.key] ||= {}; u.hours ||= {};
+  if (inp.value === '') delete u.hours[selectedYear]; else u.hours[selectedYear] = Math.max(0, +inp.value);
+  lsSet(LS_USER, user); render();
+});
+['q','bookFilter','onlyYear','onlyNotes'].forEach(id => $(id).addEventListener('input', () => renderAnns(buildBooks(), selectedYear)));
+$('anns').addEventListener('click', async e => {
+  const c = e.target.closest('[data-copy]'), s = e.target.closest('[data-savebook]');
+  if (c){
+    const md = bookMd(annFiltered[+c.dataset.copy]);
+    try { await navigator.clipboard.writeText(md); toast('Copied. Paste it into any notes app.'); }
+    catch(err){ const ta = document.createElement('textarea'); ta.value = md; ta.style.width = '100%'; ta.rows = 8; c.closest('.book-notes').appendChild(ta); ta.select(); toast('Copy is blocked here. The text is selected below, so copy it from there.'); }
+  }
+  if (s){ const b = annFiltered[+s.dataset.savebook]; save(`${safeName(b.title)}.md`, bookMd(b)); }
+});
+document.querySelectorAll('[data-exp]').forEach(b => b.addEventListener('click', () => doExport(b.dataset.exp)));
+$('tabs').addEventListener('click', e => { const t = e.target.closest('[data-tab]'); if (t) renderGuide(t.dataset.tab); });
+
+const LS_EINK = 'margins.eink.v1';
+function setEink(on){ if (on) document.documentElement.setAttribute('data-eink',''); else document.documentElement.removeAttribute('data-eink'); $('einkBtn').setAttribute('aria-pressed', String(on)); $('einkBtn').textContent = on ? 'E-ink mode: on' : 'E-ink mode'; }
+setEink(!!lsGet(LS_EINK) || /onyx|boox|kobo|kindle/i.test(navigator.userAgent));
+$('einkBtn').addEventListener('click', () => { const on = !document.documentElement.hasAttribute('data-eink'); setEink(on); lsSet(LS_EINK, on); });
+if (!lib || !lib.records || !lib.records.length) lib = sampleLibrary();
+renderGuide('Boox');
+render();
+window.__margins = { parseKindle, parseBoox, importFile, render, getLib: () => lib };
+})();
+</script>
+
+</body>
+</html>

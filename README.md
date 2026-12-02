@@ -1,0 +1,79 @@
+<p align="center">
+  <img src="docs/images/hero.png" alt="e-reader-stats on a Boox: books read, hours, highlights, favourite book and when you read" width="100%">
+</p>
+
+<h3 align="center">Your Boox reading, on one page.</h3>
+
+<p align="center">
+  Real reading hours, your favourite book, when you like to read and every highlight,<br>
+  taken from NeoReader on your own device. Nothing is uploaded.
+</p>
+
+<p align="center">
+  <a href="https://github.com/yuhantey/e-reader-stats/releases/download/latest/e-reader-stats.apk"><b>⬇ Download for Boox</b></a>
+  &nbsp;·&nbsp;
+  <a href="#install-on-your-boox">Install guide</a>
+  &nbsp;·&nbsp;
+  <a href="#how-it-works">How it works</a>
+</p>
+
+---
+
+<p align="center">
+  <img src="docs/images/screens.png" alt="Three screens: your numbers, when you read, your awards" width="100%">
+</p>
+
+<p align="center"><sub>Images use sample data.</sub></p>
+
+## What you get
+
+| | |
+|---|---|
+| **Your numbers** | Books read, hours read, highlights, days in a row, pages read, finished and not finished. |
+| **All time or one year** | Tap **All time**, **2026** or **2025** at the top. |
+| **Favourite book** | Picked from your hours and highlights, shown with one of your highlights. |
+| **When you read** | The hours of the day you read, your top day, nights after midnight and how long you usually read. |
+| **What you read** | Your top authors by hours, or genres when your library has them. |
+| **Your awards** | Most Highlights, Latest Night, Most Read Lately, Fastest Read, Slowest Read, Most Highlighted Chapter. |
+| **Your books** | Every book with its hours and whether you finished it. |
+
+Everything is drawn in pure black and white, so it stays sharp on e-ink.
+
+## Install on your Boox
+
+1. On your Boox, open this page and tap **[Download for Boox](https://github.com/yuhantey/e-reader-stats/releases/download/latest/e-reader-stats.apk)**.
+2. Open the downloaded file and allow installing apps from your browser if asked.
+3. Long-press the new **e-reader-stats** icon and tap **Unfreeze**. Boox pauses new apps until you do this.
+4. Open it. Your stats load straight away. Tap **Refresh** after reading more.
+
+> If an update won't install, uninstall the old version first.
+
+Tested on a **Boox Go 7** (Android 13). Other Boox models may work, but haven't been tested yet.
+
+## How it works
+
+NeoReader, the app Boox uses to open your books, keeps three lists as you read. e-reader-stats asks Boox for permission to read them (`com.onyx.READ_APP_DATA`), the same way a phone app asks to see your photos.
+
+| List | What's in it |
+|---|---|
+| **Library** | Your books, authors and progress |
+| **Reading log** | Every page you read, when, and for how long |
+| **Highlights** | What you marked, with chapter and date |
+
+The totals match Boox's own **Reading Statistics** screen: reading time adds up every reading-log entry, deleted highlights are skipped, and "books read" counts every book you've opened.
+
+**Privacy:** the app has no internet permission. It only reads on your device, and it can't send your data anywhere.
+
+Boox doesn't document these lists, so a firmware update could change them. If numbers ever look wrong, tap **Data check** at the bottom of the app and open an issue with the result.
+
+## Project layout
+
+```
+android/             Boox app (Kotlin)
+docs/images/         Images for this page
+.github/workflows/   Builds the app on every push
+```
+
+## Licence
+
+[MIT](LICENSE)
