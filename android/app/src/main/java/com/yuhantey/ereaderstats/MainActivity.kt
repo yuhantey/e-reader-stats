@@ -32,6 +32,8 @@ class MainActivity : Activity() {
     private lateinit var updated: TextView
     private lateinit var content: LinearLayout
     private lateinit var report: TextView
+    private lateinit var tools: LinearLayout
+    private lateinit var putDownButton: TextView
 
     private var snapshot: BooxData.Snapshot? = null
     private var period: Int? = null // null = all time
@@ -63,6 +65,15 @@ class MainActivity : Activity() {
 
         content = column()
         page.addView(content)
+
+        // Hidden test tools, shown together with the data check.
+        tools = column().apply { visibility = View.GONE; setPadding(0, dp(20), 0, dp(8)) }
+        tools.addView(text("Wallpaper test", 15f, bold = true))
+        tools.addView(chip("Make 10 wallpapers", false) { makeWallpapers() }.apply { (layoutParams as LinearLayout.LayoutParams).topMargin = dp(8) })
+        tools.addView(chip("Set one as lock screen", false) { setLockScreen() }.apply { (layoutParams as LinearLayout.LayoutParams).topMargin = dp(8) })
+        putDownButton = chip(putDownLabel(), false) { togglePutDown() }.apply { (layoutParams as LinearLayout.LayoutParams).topMargin = dp(8) }
+        tools.addView(putDownButton)
+        page.addView(tools)
 
         report = text("", 13f).apply { typeface = Typeface.MONOSPACE; setTextIsSelectable(true) }
         page.addView(report)
@@ -256,8 +267,10 @@ class MainActivity : Activity() {
     private fun toggleDataCheck() {
         if (report.text.isNotEmpty()) {
             report.text = ""
+            tools.visibility = View.GONE
             return
         }
+        tools.visibility = View.VISIBLE
         runDataCheck()
     }
 
@@ -275,6 +288,7 @@ class MainActivity : Activity() {
                     append('\n')
                 }
                 snapshot?.problems?.forEach { append("! ").append(it).append('\n') }
+                append(putDownStatus())
             }
             runOnUiThread {
                 report.text = text
@@ -283,6 +297,51 @@ class MainActivity : Activity() {
                 Toast.makeText(this, "Data check copied", Toast.LENGTH_SHORT).show()
             }
         }.start()
+    }
+
+    // ---------------------------------------------------------------- wallpaper test
+
+    private fun makeWallpapers() {
+        val s = snapshot ?: return
+        Toast.makeText(this, "Making wallpapers…", Toast.LENGTH_SHORT).show()
+        Thread {
+            val n = Wallpapers.makeSet(this, s)
+            runOnUiThread {
+                Toast.makeText(this, if (n > 0) "Saved $n wallpapers to ${Wallpapers.FOLDER}" else "Couldn't save wallpapers", Toast.LENGTH_LONG).show()
+            }
+        }.start()
+    }
+
+    private fun setLockScreen() {
+        val s = snapshot ?: return
+        Thread {
+            val q = Wallpapers.pickQuotes(s, 1).firstOrNull()
+            val ok = q != null && Wallpapers.setAsLockScreen(this, Wallpapers.render(this, q, Wallpapers.Style.CLOCK_FIRST))
+            runOnUiThread {
+                Toast.makeText(this, if (ok) "Set as lock screen. Press the power button to check." else "Couldn't set the lock screen", Toast.LENGTH_LONG).show()
+            }
+        }.start()
+    }
+
+    private fun putDownLabel() = if (App.isPutDownTestOn(this)) "\"Put down at\" test: on" else "\"Put down at\" test: off"
+
+    private fun togglePutDown() {
+        val on = !App.isPutDownTestOn(this)
+        App.prefs(this).edit().putBoolean("putDownTest", on).apply()
+        val app = application as App
+        if (on) app.startPutDownTest() else app.stopPutDownTest()
+        putDownButton.text = putDownLabel()
+        Toast.makeText(this, if (on) "On. Turn the screen off, wait a few seconds, then check." else "Off", Toast.LENGTH_LONG).show()
+    }
+
+    private fun putDownStatus(): String {
+        val p = App.prefs(this)
+        if (!p.getBoolean("putDownTest", false)) return "Put-down test: off\n"
+        val last = p.getLong("putDownLast", 0L)
+        if (last == 0L) return "Put-down test: on, no screen-off seen yet\n"
+        return "Put-down test: last screen-off ${SimpleDateFormat("d MMM h:mm a", Locale.getDefault()).format(Date(last))}" +
+            " · saved picture: ${if (p.getBoolean("putDownSaved", false)) "yes" else "no"}" +
+            " · lock screen: ${if (p.getBoolean("putDownLock", false)) "yes" else "no"}\n"
     }
 
     // ---------------------------------------------------------------- building blocks

@@ -4,6 +4,9 @@
     <!-- Boox's permission for reading NeoReader's library, reading log and highlights -->
     <uses-permission android:name="com.onyx.READ_APP_DATA" />
 
+    <!-- Lets the app set its highlight picture as the lock-screen wallpaper -->
+    <uses-permission android:name="android.permission.SET_WALLPAPER" />
+
     <!-- Android 11+ hides other apps unless we say which ones we talk to -->
     <queries>
         <package android:name="com.onyx.kreader" />
@@ -12,6 +15,7 @@
     </queries>
 
     <application
+        android:name=".App"
         android:allowBackup="false"
         android:icon="@mipmap/ic_launcher"
         android:roundIcon="@mipmap/ic_launcher_round"

@@ -95,4 +95,4 @@ docs/images/         Images for this page
 
 ## Licence
 
-[MIT](LICENSE)
+[MIT](LICENSE). The bundled font, [EB Garamond](https://github.com/octaviopardo/EBGaramond12), is under the SIL Open Font License. A copy is in [`licenses/`](licenses).
