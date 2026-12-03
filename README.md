@@ -40,6 +40,7 @@
 | **What you read** | Your top authors by hours, or genres when your library has them. |
 | **Your awards** | Most Highlights, Latest Night, Most Read Lately, Fastest Read, Slowest Read, Most Highlighted Chapter. |
 | **Your books** | Every book with its hours and whether you finished it. |
+| **Highlight wallpapers** | Tap **Wallpapers** to turn your highlights into sleep screens in EB Garamond, with the date. Choose them once in Boox Settings, and your Boox shows a different quote each time it sleeps. |
 
 Everything is drawn in pure black and white, so it stays sharp on e-ink.
 
@@ -83,7 +84,7 @@ The totals match Boox's own **Reading Statistics** screen: reading time adds up 
 
 **Privacy:** the app has no internet permission. It only reads on your device, and it can't send your data anywhere.
 
-Boox doesn't document these lists, so a firmware update could change them. If numbers ever look wrong, **long-press the "Updated…" line** at the top of the app to see a data check, and open an issue with the result.
+Boox doesn't document these lists, so a firmware update could change them. If numbers ever look wrong, open **Wallpapers → Troubleshooting** in the app to see a data check, and open an issue with the result.
 
 ## Project layout
 

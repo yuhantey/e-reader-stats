@@ -31,9 +31,6 @@ class MainActivity : Activity() {
     private lateinit var periodNote: TextView
     private lateinit var updated: TextView
     private lateinit var content: LinearLayout
-    private lateinit var report: TextView
-    private lateinit var tools: LinearLayout
-    private lateinit var putDownButton: TextView
 
     private var snapshot: BooxData.Snapshot? = null
     private var period: Int? = null // null = all time
@@ -50,12 +47,12 @@ class MainActivity : Activity() {
 
         val head = row()
         head.addView(text("Your reading", 28f, bold = true), LinearLayout.LayoutParams(0, wrap(), 1f))
+        head.addView(chip("Wallpapers", selected = true) {
+            startActivity(android.content.Intent(this, WallpapersActivity::class.java))
+        }.apply { (layoutParams as LinearLayout.LayoutParams).rightMargin = dp(8) })
         head.addView(chip("Refresh", selected = false) { load() })
         page.addView(head)
-        updated = text("", 13f, color = soft).apply {
-            // Hidden troubleshooting: long-press "Updated…" to show or hide the data check.
-            setOnLongClickListener { toggleDataCheck(); true }
-        }
+        updated = text("", 13f, color = soft)
         page.addView(updated)
 
         periodRow = row().apply { setPadding(0, dp(14), 0, dp(4)) }
@@ -66,17 +63,6 @@ class MainActivity : Activity() {
         content = column()
         page.addView(content)
 
-        // Hidden test tools, shown together with the data check.
-        tools = column().apply { visibility = View.GONE; setPadding(0, dp(20), 0, dp(8)) }
-        tools.addView(text("Wallpaper test", 15f, bold = true))
-        tools.addView(chip("Make 10 wallpapers", false) { makeWallpapers() }.apply { (layoutParams as LinearLayout.LayoutParams).topMargin = dp(8) })
-        tools.addView(chip("Set one as lock screen", false) { setLockScreen() }.apply { (layoutParams as LinearLayout.LayoutParams).topMargin = dp(8) })
-        putDownButton = chip(putDownLabel(), false) { togglePutDown() }.apply { (layoutParams as LinearLayout.LayoutParams).topMargin = dp(8) }
-        tools.addView(putDownButton)
-        page.addView(tools)
-
-        report = text("", 13f).apply { typeface = Typeface.MONOSPACE; setTextIsSelectable(true) }
-        page.addView(report)
         page.addView(text("Device: ${Build.MANUFACTURER} ${Build.MODEL} · Android ${Build.VERSION.RELEASE}", 12f, color = soft).apply {
             setPadding(0, dp(12), 0, 0)
         })
@@ -94,6 +80,9 @@ class MainActivity : Activity() {
             val s = BooxData.load(this)
             runOnUiThread {
                 snapshot = s
+                if (WallpapersActivity.shouldAutoUpdate(this)) {
+                    Thread { Wallpapers.makeSet(this, s) }.start()
+                }
                 updated.text = "Updated " + SimpleDateFormat("d MMM, h:mm a", Locale.getDefault()).format(Date())
                 val years = Stats.years(s)
                 if (period != null && period !in years) period = null
@@ -123,7 +112,7 @@ class MainActivity : Activity() {
         content.removeAllViews()
         if (s.events.isEmpty() && s.highlights.isEmpty()) {
             content.addView(text(
-                if (s.problems.isNotEmpty()) s.problems.joinToString("\n") + "\n\nLong-press \"Updated\" at the top for a data check, and send a screenshot."
+                if (s.problems.isNotEmpty()) s.problems.joinToString("\n") + "\n\nOpen Wallpapers, then Troubleshooting, and send a screenshot."
                 else "No reading found yet. Read something in NeoReader, then tap Refresh.", 17f
             ).apply { setPadding(0, dp(24), 0, 0) })
             return
@@ -260,88 +249,6 @@ class MainActivity : Activity() {
                 showAllBooks = !showAllBooks; render()
             }.apply { (layoutParams as LinearLayout.LayoutParams).topMargin = dp(10) })
         }
-    }
-
-    // ---------------------------------------------------------------- data check
-
-    private fun toggleDataCheck() {
-        if (report.text.isNotEmpty()) {
-            report.text = ""
-            tools.visibility = View.GONE
-            return
-        }
-        tools.visibility = View.VISIBLE
-        runDataCheck()
-    }
-
-    private fun runDataCheck() {
-        report.text = "Checking…"
-        Thread {
-            val results = NeoReaderProbe.runAll(this)
-            val text = buildString {
-                for (r in results) {
-                    append(if (r.ok) "✓ " else "✗ ").append(r.source.label).append('\n')
-                    if (r.ok) {
-                        append("  Rows: ").append(r.rows).append('\n')
-                        r.facts.forEach { append("  ").append(it).append('\n') }
-                    } else append("  ").append(r.error).append('\n')
-                    append('\n')
-                }
-                snapshot?.problems?.forEach { append("! ").append(it).append('\n') }
-                append(putDownStatus())
-            }
-            runOnUiThread {
-                report.text = text
-                val clipboard = getSystemService(CLIPBOARD_SERVICE) as ClipboardManager
-                clipboard.setPrimaryClip(ClipData.newPlainText("e-reader-stats data check", text))
-                Toast.makeText(this, "Data check copied", Toast.LENGTH_SHORT).show()
-            }
-        }.start()
-    }
-
-    // ---------------------------------------------------------------- wallpaper test
-
-    private fun makeWallpapers() {
-        val s = snapshot ?: return
-        Toast.makeText(this, "Making wallpapers…", Toast.LENGTH_SHORT).show()
-        Thread {
-            val n = Wallpapers.makeSet(this, s)
-            runOnUiThread {
-                Toast.makeText(this, if (n > 0) "Saved $n wallpapers to ${Wallpapers.FOLDER}" else "Couldn't save wallpapers", Toast.LENGTH_LONG).show()
-            }
-        }.start()
-    }
-
-    private fun setLockScreen() {
-        val s = snapshot ?: return
-        Thread {
-            val q = Wallpapers.pickQuotes(s, 1).firstOrNull()
-            val ok = q != null && Wallpapers.setAsLockScreen(this, Wallpapers.render(this, q, Wallpapers.Style.CLOCK_FIRST))
-            runOnUiThread {
-                Toast.makeText(this, if (ok) "Set as lock screen. Press the power button to check." else "Couldn't set the lock screen", Toast.LENGTH_LONG).show()
-            }
-        }.start()
-    }
-
-    private fun putDownLabel() = if (App.isPutDownTestOn(this)) "\"Put down at\" test: on" else "\"Put down at\" test: off"
-
-    private fun togglePutDown() {
-        val on = !App.isPutDownTestOn(this)
-        App.prefs(this).edit().putBoolean("putDownTest", on).apply()
-        val app = application as App
-        if (on) app.startPutDownTest() else app.stopPutDownTest()
-        putDownButton.text = putDownLabel()
-        Toast.makeText(this, if (on) "On. Turn the screen off, wait a few seconds, then check." else "Off", Toast.LENGTH_LONG).show()
-    }
-
-    private fun putDownStatus(): String {
-        val p = App.prefs(this)
-        if (!p.getBoolean("putDownTest", false)) return "Put-down test: off\n"
-        val last = p.getLong("putDownLast", 0L)
-        if (last == 0L) return "Put-down test: on, no screen-off seen yet\n"
-        return "Put-down test: last screen-off ${SimpleDateFormat("d MMM h:mm a", Locale.getDefault()).format(Date(last))}" +
-            " · saved picture: ${if (p.getBoolean("putDownSaved", false)) "yes" else "no"}" +
-            " · lock screen: ${if (p.getBoolean("putDownLock", false)) "yes" else "no"}\n"
     }
 
     // ---------------------------------------------------------------- building blocks
