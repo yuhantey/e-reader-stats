@@ -30,7 +30,6 @@ import java.util.Locale
 object Wallpapers {
 
     const val FOLDER = "Pictures/e-reader-stats"
-    private const val COUNT = 10
 
     enum class Style { CLOCK_FIRST, TITLE_PAGE }
 
@@ -161,46 +160,66 @@ object Wallpapers {
 
     // ---------------------------------------------------------------- saving
 
-    /** Makes [COUNT] pictures, alternating the two layouts, and saves them. Returns how many were saved. */
-    fun makeSet(context: Context, s: BooxData.Snapshot): Int {
-        val quotes = pickQuotes(s, COUNT)
-        if (quotes.isEmpty()) return 0
-        val now = Date()
-        val bitmaps = quotes.mapIndexed { i, q -> render(context, q, if (i % 2 == 0) Style.CLOCK_FIRST else Style.TITLE_PAGE, now) }
-        return saveToPictures(context, bitmaps)
+    const val FILE_NAME = "e-reader-stats.png"
+
+    /** Alternates the two layouts day by day. */
+    fun styleFor(now: Date): Style {
+        val day = (now.time / 86_400_000L).toInt()
+        return if (day % 2 == 0) Style.CLOCK_FIRST else Style.TITLE_PAGE
     }
 
     /**
-     * Saves pictures as highlight-1.png, highlight-2.png… in Pictures/e-reader-stats,
-     * replacing the ones this app made before.
+     * Draws today's picture with a fresh highlight and writes it over Pictures/e-reader-stats/e-reader-stats.png.
+     * Returns true when saved.
      */
-    fun saveToPictures(context: Context, bitmaps: List<Bitmap>, startIndex: Int = 1): Int {
-        if (Build.VERSION.SDK_INT < 29) return 0
+    fun refresh(context: Context, s: BooxData.Snapshot, putDownAt: Date? = null): Boolean {
+        val q = pickQuotes(s, 1).firstOrNull() ?: return false
+        val now = Date()
+        val bmp = render(context, q, if (putDownAt != null) Style.TITLE_PAGE else styleFor(now), now, putDownAt)
+        val ok = saveOne(context, bmp)
+        if (ok) App.prefs(context).edit().putLong("wallpaperMadeAt", System.currentTimeMillis()).apply()
+        return ok
+    }
+
+    /**
+     * Writes over the same picture file each time, keeping the same file in the gallery,
+     * so a sleep screen that points at it can show the new picture.
+     */
+    fun saveOne(context: Context, bmp: Bitmap, name: String = FILE_NAME): Boolean {
+        if (Build.VERSION.SDK_INT < 29) return false
         val resolver = context.contentResolver
         val collection = MediaStore.Images.Media.EXTERNAL_CONTENT_URI
-        var saved = 0
-        bitmaps.forEachIndexed { i, bmp ->
-            val name = "highlight-${startIndex + i}.png"
-            try {
-                resolver.delete(
-                    collection,
-                    "${MediaStore.MediaColumns.DISPLAY_NAME}=? AND ${MediaStore.MediaColumns.RELATIVE_PATH} LIKE ?",
-                    arrayOf(name, "$FOLDER%")
-                )
+        return try {
+            var uri: android.net.Uri? = null
+            resolver.query(
+                collection, arrayOf(MediaStore.MediaColumns._ID),
+                "${MediaStore.MediaColumns.DISPLAY_NAME}=? AND ${MediaStore.MediaColumns.RELATIVE_PATH} LIKE ?",
+                arrayOf(name, "$FOLDER%"), null
+            )?.use { c -> if (c.moveToFirst()) uri = android.content.ContentUris.withAppendedId(collection, c.getLong(0)) }
+            if (uri == null) {
                 val values = ContentValues().apply {
                     put(MediaStore.MediaColumns.DISPLAY_NAME, name)
                     put(MediaStore.MediaColumns.MIME_TYPE, "image/png")
                     put(MediaStore.MediaColumns.RELATIVE_PATH, FOLDER)
                 }
-                val uri = resolver.insert(collection, values) ?: return@forEachIndexed
-                resolver.openOutputStream(uri)?.use { out ->
-                    if (bmp.compress(Bitmap.CompressFormat.PNG, 100, out)) saved++
-                }
-            } catch (e: Exception) {
-                // Keep going with the rest.
+                uri = resolver.insert(collection, values)
             }
+            val target = uri ?: return false
+            resolver.openOutputStream(target, "wt")?.use { out -> bmp.compress(Bitmap.CompressFormat.PNG, 100, out) } ?: false
+        } catch (e: Exception) {
+            false
         }
-        return saved
+    }
+
+    /** Deletes every picture this app saved in Pictures/e-reader-stats. Returns how many were removed. */
+    fun removeAll(context: Context): Int = try {
+        context.contentResolver.delete(
+            MediaStore.Images.Media.EXTERNAL_CONTENT_URI,
+            "${MediaStore.MediaColumns.RELATIVE_PATH} LIKE ?",
+            arrayOf("$FOLDER%")
+        )
+    } catch (e: Exception) {
+        0
     }
 
     /** Tries Android's own lock-screen wallpaper. Boox may or may not use it. */

@@ -9,8 +9,7 @@ import java.util.Date
 
 /**
  * Test for "Put down at 11:42 pm": when the screen turns off, draw a fresh
- * Title Page picture with that time, save it as highlight-1.png and try it as
- * the lock-screen wallpaper. Only runs after it is switched on in the data check,
+ * Title Page picture with that time and write it over e-reader-stats.png. Only runs after it is switched on in Wallpapers,
  * and only while Boox keeps the app alive. The result is saved so the data check can show it.
  */
 class App : Application() {
@@ -20,6 +19,7 @@ class App : Application() {
     override fun onCreate() {
         super.onCreate()
         if (isPutDownTestOn(this)) startPutDownTest()
+        WallpaperJob.scheduleIfWanted(this)
     }
 
     fun startPutDownTest() {
@@ -32,18 +32,10 @@ class App : Application() {
                     try {
                         val now = Date()
                         val snapshot = BooxData.load(context)
-                        val quote = Wallpapers.pickQuotes(snapshot, 1).firstOrNull()
-                        var saved = 0
-                        var lock = false
-                        if (quote != null) {
-                            val bmp = Wallpapers.render(context, quote, Wallpapers.Style.TITLE_PAGE, now, putDownAt = now)
-                            saved = Wallpapers.saveToPictures(context, listOf(bmp), startIndex = 1)
-                            lock = Wallpapers.setAsLockScreen(context, bmp)
-                        }
+                        val saved = Wallpapers.refresh(context, snapshot, putDownAt = now)
                         prefs(context).edit()
                             .putLong("putDownLast", now.time)
-                            .putBoolean("putDownSaved", saved > 0)
-                            .putBoolean("putDownLock", lock)
+                            .putBoolean("putDownSaved", saved)
                             .apply()
                     } finally {
                         pending.finish()

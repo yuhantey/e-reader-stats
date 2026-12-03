@@ -7,6 +7,9 @@
     <!-- Lets the app set its highlight picture as the lock-screen wallpaper -->
     <uses-permission android:name="android.permission.SET_WALLPAPER" />
 
+    <!-- Keeps the daily wallpaper update scheduled after the Boox restarts -->
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+
     <!-- Android 11+ hides other apps unless we say which ones we talk to -->
     <queries>
         <package android:name="com.onyx.kreader" />
@@ -29,6 +32,10 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+        <service
+            android:name=".WallpaperJob"
+            android:exported="false"
+            android:permission="android.permission.BIND_JOB_SERVICE" />
         <activity
             android:name=".WallpapersActivity"
             android:exported="false"

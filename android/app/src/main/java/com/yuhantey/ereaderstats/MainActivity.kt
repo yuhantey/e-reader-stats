@@ -81,7 +81,7 @@ class MainActivity : Activity() {
             runOnUiThread {
                 snapshot = s
                 if (WallpapersActivity.shouldAutoUpdate(this)) {
-                    Thread { Wallpapers.makeSet(this, s) }.start()
+                    Thread { Wallpapers.refresh(this, s) }.start()
                 }
                 updated.text = "Updated " + SimpleDateFormat("d MMM, h:mm a", Locale.getDefault()).format(Date())
                 val years = Stats.years(s)

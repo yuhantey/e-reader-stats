@@ -40,7 +40,7 @@
 | **What you read** | Your top authors by hours, or genres when your library has them. |
 | **Your awards** | Most Highlights, Latest Night, Most Read Lately, Fastest Read, Slowest Read, Most Highlighted Chapter. |
 | **Your books** | Every book with its hours and whether you finished it. |
-| **Highlight wallpapers** | Tap **Wallpapers** to turn your highlights into sleep screens in EB Garamond, with the date. Choose them once in Boox Settings, and your Boox shows a different quote each time it sleeps. |
+| **Highlight wallpapers** | Tap **Wallpapers** to turn one of your highlights into a sleep screen in EB Garamond, with the date. Choose it once in Boox Settings, and the app changes the quote by itself every day. |
 
 Everything is drawn in pure black and white, so it stays sharp on e-ink.
 
@@ -81,6 +81,8 @@ NeoReader, the app Boox uses to open your books, keeps three lists as you read. 
 | **Highlights** | What you marked, with chapter and date |
 
 The totals match Boox's own **Reading Statistics** screen: reading time adds up every reading-log entry, deleted highlights are skipped, and "books read" counts every book you've opened.
+
+**Storage:** the wallpaper is one small picture (about 0.1 MB) in `Pictures/e-reader-stats`, replaced each time, so it never piles up. Tap **Remove my wallpapers** before uninstalling, or delete that folder.
 
 **Privacy:** the app has no internet permission. It only reads on your device, and it can't send your data anywhere.
 
