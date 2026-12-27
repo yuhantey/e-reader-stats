@@ -5,7 +5,7 @@
 <h3 align="center">Your Boox reading, on one page.</h3>
 
 <p align="center">
-  Real reading hours, your favourite book, when you like to read and every highlight,<br>
+  Real reading hours, your most read book, when you like to read and your highlights,<br>
   taken from NeoReader on your own device. Nothing is uploaded.
 </p>
 
@@ -35,11 +35,11 @@
 |---|---|
 | **Your numbers** | Books read, hours read, highlights, days in a row, pages read, finished and not finished. |
 | **All time or one year** | Tap **All time**, **2026** or **2025** at the top. |
-| **Favourite book** | Picked from your hours and highlights, shown with one of your highlights. |
+| **Most read book** | The book with the most recorded reading time, with a matching highlight from the selected period when available. |
 | **When you read** | The hours of the day you read, your top day, nights after midnight and how long you usually read. |
 | **What you read** | Your top authors by hours, or genres when your library has them. |
 | **Your awards** | Most Highlights, Latest Night, Most Read Lately, Fastest Read, Slowest Read, Most Highlighted Chapter. |
-| **Your books** | Every book with its hours and whether you finished it. |
+| **Your books** | Books the app can identify, with reading time and confirmed finishes. |
 | **Highlight wallpapers** | Tap **Wallpapers** to turn one of your highlights into a sleep screen in EB Garamond, with the date. Choose it once in Boox Settings, and the app changes the quote by itself every day. |
 
 Everything is drawn in pure black and white, so it stays sharp on e-ink.
@@ -80,7 +80,9 @@ NeoReader, the app Boox uses to open your books, keeps three lists as you read. 
 | **Reading log** | Every page you read, when, and for how long |
 | **Highlights** | What you marked, with chapter and date |
 
-The totals match Boox's own **Reading Statistics** screen: reading time adds up every reading-log entry, deleted highlights are skipped, and "books read" counts every book you've opened.
+Hours and highlights include activity even when its book cannot be identified. The book count, list and rankings only include books with reliable identifiers and consistent titles. This can make the book count lower than on the Boox. The app never guesses a book from the wording of a highlight. A wallpaper without a confirmed source has no book attribution.
+
+The year filter uses the reader's local calendar. Speed awards use the first recorded reading session and an explicit finish event, even across years. A dash means a count is unavailable or the completion status is uncertain.
 
 **Daily wallpaper.** With **Change the quote every day** on, the app checks for a new local date at midnight without waking your Boox. If it slept overnight, give it time to update after waking, then put it to sleep again. Android can delay background work. Opening the app also checks for a missed update. Tap **Make my wallpaper** to change it manually.
 

@@ -83,7 +83,9 @@ class MainActivity : Activity() {
                 if (Wallpapers.isDue(this)) {
                     Thread { Wallpapers.refreshIfDue(this, s) }.start()
                 }
-                updated.text = "Updated " + SimpleDateFormat("d MMM, h:mm a", Locale.getDefault()).format(Date())
+                updated.text = if (s.problems.isEmpty()) {
+                    "Updated " + SimpleDateFormat("d MMM, h:mm a", Locale.getDefault()).format(Date())
+                } else s.problems.joinToString("\n")
                 val years = Stats.years(s)
                 if (period != null && period !in years) period = null
                 render()
@@ -104,21 +106,22 @@ class MainActivity : Activity() {
         val st = Stats.build(s, period)
         val thisYear = Calendar.getInstance().get(Calendar.YEAR)
         periodNote.text = when {
-            period == null -> s.events.minByOrNull { it.time }?.let { "Since " + SimpleDateFormat("d MMM yyyy", Locale.getDefault()).format(Date(it.time)) } ?: ""
+            period == null -> (s.events.asSequence().map { it.time } + s.highlights.asSequence().map { it.time })
+                .filter { it > 0 }.minOrNull()?.let { "Since " + SimpleDateFormat("d MMM yyyy", Locale.getDefault()).format(Date(it)) } ?: ""
             period == thisYear -> "So far this year"
             else -> "Full year"
         }
 
         content.removeAllViews()
-        if (s.events.isEmpty() && s.highlights.isEmpty()) {
+        if (!s.readingAvailable || (s.events.isEmpty() && s.highlights.isEmpty() && st.bookLines.isEmpty())) {
             content.addView(text(
-                if (s.problems.isNotEmpty()) s.problems.joinToString("\n") + "\n\nOpen Wallpapers, then Troubleshooting, and send a screenshot."
+                if (s.problems.isNotEmpty()) "Open Wallpapers, then Troubleshooting, to check access."
                 else "No reading found yet. Read something in NeoReader, then tap Refresh.", 17f
             ).apply { setPadding(0, dp(24), 0, 0) })
             return
         }
         headline(st)
-        favourite(st)
+        mostRead(st)
         whenYouRead(st)
         whatYouRead(st)
         awards(st)
@@ -132,7 +135,7 @@ class MainActivity : Activity() {
         val grid = row().apply { setPadding(0, dp(16), 0, 0) }
         grid.addView(bigNumber(st.booksRead.toString(), "books read"), weight())
         grid.addView(bigNumber(hoursText(st.hours), "hours read"), weight())
-        grid.addView(bigNumber(st.highlights.toString(), "highlights"), weight())
+        grid.addView(bigNumber(st.highlights?.toString() ?: "—", "highlights"), weight())
         grid.addView(bigNumber(st.bestStreak.toString(), if (st.currentStreak > 0) "days in a row · now ${st.currentStreak}" else "most days in a row"), weight())
         content.addView(rule(dp(14)))
         content.addView(grid)
@@ -140,27 +143,30 @@ class MainActivity : Activity() {
 
         val second = row().apply { setPadding(0, dp(10), 0, 0) }
         second.addView(smallNumber("%,d".format(st.pagesRead), "pages read"), weight())
-        second.addView(smallNumber("${st.finished} / ${st.notFinished}", "finished / not finished"), weight())
+        val known = st.finished + st.notFinished == st.booksRead
+        val finished = if (known || st.finished > 0) st.finished.toString() else "—"
+        val unfinished = if (known) st.notFinished.toString() else "—"
+        second.addView(smallNumber("$finished / $unfinished", "finished / not finished"), weight())
         content.addView(second)
     }
 
-    private fun favourite(st: Stats) {
-        val f = st.favourite ?: return
+    private fun mostRead(st: Stats) {
+        val f = st.mostRead ?: return
         val card = column().apply {
             setPadding(dp(16), dp(14), dp(16), dp(14))
             background = GradientDrawable().apply { setColor(ink); setCornerRadius(dp(10).toFloat()) }
         }
-        val label = if (period == null) "Favourite book of all time" else "Favourite book of $period"
+        val label = if (period == null) "Most read book of all time" else "Most read book of $period"
         card.addView(text(label.uppercase(), 12f, color = paper, bold = true).apply { letterSpacing = 0.08f })
         card.addView(text(f.book.title, 22f, color = paper, bold = true).apply { setPadding(0, dp(4), 0, 0) })
         val meta = listOfNotNull(
             f.book.author.takeIf { it.isNotBlank() },
             hoursText(f.hours) + " h",
-            "${f.highlights} highlights",
-            if (f.finishedHere) "finished" else null
+            f.highlights?.let { "$it highlights" },
+            if (f.finishedHere == true) "finished" else null
         ).joinToString(" · ")
         card.addView(text(meta, 14f, color = paper))
-        st.favouriteQuote?.let { q ->
+        st.mostReadQuote?.let { q ->
             card.addView(text("“$q”", 15f, color = paper).apply {
                 setTypeface(Typeface.SERIF, Typeface.ITALIC)
                 setPadding(0, dp(8), 0, 0)
@@ -240,7 +246,8 @@ class MainActivity : Activity() {
             val r = row().apply { setPadding(0, dp(9), 0, dp(9)); setGravity(Gravity.CENTER_VERTICAL) }
             r.addView(text(b.book.title, 15f).apply { maxLines = 1; ellipsize = TextUtils.TruncateAt.END }, weight())
             r.addView(text(if (b.hours > 0) hoursText(b.hours) + " h" else "", 15f).apply { gravity = Gravity.END; minWidth = dp(56) })
-            r.addView(text(if (b.finishedHere) "Finished" else "${b.highlights} hl", 15f).apply { gravity = Gravity.END; minWidth = dp(84) })
+            val detail = if (b.finishedHere == true) "Finished" else b.highlights?.let { "$it hl" } ?: "—"
+            r.addView(text(detail, 15f).apply { gravity = Gravity.END; minWidth = dp(84) })
             content.addView(r)
             content.addView(rule(0, thin = true))
         }

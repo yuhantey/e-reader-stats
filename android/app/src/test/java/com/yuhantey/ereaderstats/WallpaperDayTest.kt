@@ -46,7 +46,7 @@ class WallpaperDayTest {
         val first = BooxData.Highlight("Here is a long enough highlight with a matching book.", "", 0, 0L, "book")
         val other = BooxData.Highlight("A second highlight.", "", 0, 0L, null)
         fun next(vararg quotes: BooxData.Highlight): String {
-            val snapshot = BooxData.Snapshot(emptyMap(), emptyList(), quotes.toList(), 0, emptyList())
+            val snapshot = BooxData.Snapshot(emptyMap(), emptyList(), quotes.toList(), emptyList())
             return Wallpapers.pickQuotes(snapshot, 1, first.quote.hashCode()).single().text
         }
         assertEquals(other.quote, next(first, first, other))
