@@ -17,7 +17,10 @@ import android.widget.ScrollView
 import android.widget.Switch
 import android.widget.TextView
 import android.widget.Toast
+import com.yuhantey.ereaderstats.Wallpapers.AUTO
+import com.yuhantey.ereaderstats.Wallpapers.MADE
 import java.text.SimpleDateFormat
+import java.time.LocalDate
 import java.util.Date
 import java.util.Locale
 
@@ -33,19 +36,7 @@ class WallpapersActivity : Activity() {
     private lateinit var report: TextView
     private lateinit var probe: LinearLayout
     private var snapshot: BooxData.Snapshot? = null
-
-    companion object {
-        private const val AUTO = "wallpaperAutoUpdate"
-        private const val MADE = "wallpaperMadeAt"
-
-        /** Refresh on app open only once the person has made wallpapers and left the switch on. */
-        fun shouldAutoUpdate(context: Context): Boolean {
-            val p = App.prefs(context)
-            return p.getBoolean(AUTO, true) && p.getLong(MADE, 0L) > 0L
-        }
-
-        fun markMade(context: Context) = App.prefs(context).edit().putLong(MADE, System.currentTimeMillis()).apply()
-    }
+    private var previewDate: LocalDate? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -80,7 +71,7 @@ class WallpapersActivity : Activity() {
         steps.addView(text(
             "1. Open Desktop & Screensaver (the sleep screen setting)\n" +
                 "2. Choose e-reader-stats.png in Pictures › e-reader-stats\n" +
-                "3. Done. You won't need to choose it again", 15f
+                "3. If your Boox slept through midnight, check the next sleep screen after waking it.", 15f
         ).apply { setPadding(0, dp(8), 0, 0); setLineSpacing(0f, 1.3f) })
         steps.addView(text(
             "To keep it updating, make sure the app isn't frozen: Apps › ≡ › App Management › App Freeze, then switch e-reader-stats off.", 13f, color = soft
@@ -133,7 +124,16 @@ class WallpapersActivity : Activity() {
         page.addView(report)
 
         setContentView(ScrollView(this).apply { setBackgroundColor(paper); addView(page) })
-        loadPreviews()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        val today = LocalDate.now()
+        if (previewDate != today) {
+            previewDate = today
+            status.text = lastMadeText()
+            loadPreviews()
+        }
     }
 
     // ---------------------------------------------------------------- actions
@@ -142,9 +142,9 @@ class WallpapersActivity : Activity() {
         Thread {
             val s = BooxData.load(this)
             val quotes = Wallpapers.pickQuotes(s, 2)
-            val shots = if (quotes.size >= 2) listOf(
+            val shots = if (quotes.isNotEmpty()) listOf(
                 Wallpapers.render(this, quotes[0], Wallpapers.Style.CLOCK_FIRST),
-                Wallpapers.render(this, quotes[1], Wallpapers.Style.TITLE_PAGE)
+                Wallpapers.render(this, quotes.last(), Wallpapers.Style.TITLE_PAGE)
             ) else emptyList()
             runOnUiThread {
                 snapshot = s
@@ -174,7 +174,7 @@ class WallpapersActivity : Activity() {
 
     private fun removeAll() {
         val n = Wallpapers.removeAll(this)
-        App.prefs(this).edit().remove(MADE).apply()
+        App.prefs(this).edit().remove(MADE).remove(Wallpapers.PRINTED_DATE).remove(Wallpapers.LAST_QUOTE).apply()
         WallpaperJob.scheduleIfWanted(this)
         status.text = lastMadeText()
         Toast.makeText(this, if (n > 0) "Removed $n picture${if (n == 1) "" else "s"}" else "Nothing to remove", Toast.LENGTH_SHORT).show()
@@ -221,8 +221,15 @@ class WallpapersActivity : Activity() {
                 }
                 append(putDownStatus())
                 append(lastMadeText()).append('\n')
+                val printed = App.prefs(this@WallpapersActivity).getString(Wallpapers.PRINTED_DATE, null)
+                if (printed != null) append("Date on last saved PNG: $printed\n")
+                append("Auto-update: " + when {
+                    !Wallpapers.autoEnabled(this@WallpapersActivity) -> "inactive"
+                    Wallpapers.isDue(this@WallpapersActivity) -> "today's picture is due"
+                    else -> "up to date"
+                } + "\n")
                 val job = App.prefs(this@WallpapersActivity).getLong("jobLast", 0L)
-                append("Daily update: " + if (job == 0L) "hasn't run yet\n" else
+                append("Last background job: " + if (job == 0L) "hasn't run yet\n" else
                     SimpleDateFormat("d MMM h:mm a", Locale.getDefault()).format(Date(job)) +
                         (if (App.prefs(this@WallpapersActivity).getBoolean("jobLastOk", false)) " · ok\n" else " · failed\n"))
             }
@@ -241,8 +248,7 @@ class WallpapersActivity : Activity() {
         val last = p.getLong("putDownLast", 0L)
         if (last == 0L) return "Put-down time: on, no screen-off seen yet\n"
         return "Put-down time: last screen-off ${SimpleDateFormat("d MMM h:mm a", Locale.getDefault()).format(Date(last))}" +
-            " · picture saved: ${if (p.getBoolean("putDownSaved", false)) "yes" else "no"}" +
-            " · lock screen: ${if (p.getBoolean("putDownLock", false)) "yes" else "no"}\n"
+            " · picture saved: ${if (p.getBoolean("putDownSaved", false)) "yes" else "no"}\n"
     }
 
     private fun lastMadeText(): String {

@@ -20,6 +20,13 @@ class App : Application() {
         super.onCreate()
         if (isPutDownTestOn(this)) startPutDownTest()
         WallpaperJob.scheduleIfWanted(this)
+        // While our process is alive, don't wait for a batched alarm if the
+        // reader has just woken up or the calendar rolled over while reading.
+        registerReceiver(object : BroadcastReceiver() {
+            override fun onReceive(context: Context, intent: Intent) {
+                if (Wallpapers.isDue(context)) WallpaperJob.scheduleIfWanted(context)
+            }
+        }, IntentFilter(Intent.ACTION_SCREEN_ON).apply { addAction(Intent.ACTION_DATE_CHANGED) })
     }
 
     fun startPutDownTest() {

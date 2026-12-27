@@ -15,6 +15,8 @@ import android.text.Layout
 import android.text.StaticLayout
 import android.text.TextPaint
 import java.text.SimpleDateFormat
+import java.time.ZoneId
+import java.time.ZonedDateTime
 import java.util.Date
 import java.util.Locale
 
@@ -52,9 +54,12 @@ object Wallpapers {
     }
 
     /** Highlights that read well on a sleep screen: not too short, not too long. */
-    fun pickQuotes(s: BooxData.Snapshot, count: Int): List<Quote> {
-        val withBook = s.highlights.filter { it.quote.length in 30..260 && it.bookKey != null }
-        val pool = if (withBook.size >= count) withBook else s.highlights.filter { it.quote.length in 10..400 }
+    fun pickQuotes(s: BooxData.Snapshot, count: Int, previous: Int? = null): List<Quote> {
+        val eligible = s.highlights.filter { it.quote.length in 10..400 }
+        val choices = if (previous == null) eligible else
+            eligible.filterNot { it.quote.trim().hashCode() == previous }.ifEmpty { eligible }
+        val withBook = choices.filter { it.quote.length in 30..260 && it.bookKey != null }
+        val pool = if (withBook.size >= count) withBook else choices
         return pool.distinctBy { it.quote }.shuffled().take(count).map { h ->
             val b = h.bookKey?.let { s.books[it] }
             Quote(h.quote.trim(), b?.title.orEmpty(), b?.author.orEmpty())
@@ -161,23 +166,55 @@ object Wallpapers {
     // ---------------------------------------------------------------- saving
 
     const val FILE_NAME = "e-reader-stats.png"
+    const val AUTO = "wallpaperAutoUpdate"
+    const val MADE = "wallpaperMadeAt"
+    const val PRINTED_DATE = "wallpaperPrintedDate"
+    const val LAST_QUOTE = "wallpaperLastQuoteHash"
+
+    fun autoEnabled(context: Context): Boolean = App.prefs(context).run {
+        getBoolean(AUTO, true) && getLong(MADE, 0L) > 0L
+    }
+
+    fun isDue(context: Context, now: ZonedDateTime = ZonedDateTime.now()): Boolean =
+        App.prefs(context).run {
+            WallpaperDay.needsRefresh(getBoolean(AUTO, true), getLong(MADE, 0L), getString(PRINTED_DATE, null), now)
+        }
 
     /** Alternates the two layouts day by day. */
     fun styleFor(now: Date): Style {
-        val day = (now.time / 86_400_000L).toInt()
-        return if (day % 2 == 0) Style.CLOCK_FIRST else Style.TITLE_PAGE
+        val day = now.toInstant().atZone(ZoneId.systemDefault()).toLocalDate()
+        return if (day.toEpochDay() % 2L == 0L) Style.CLOCK_FIRST else Style.TITLE_PAGE
+    }
+
+    // The foreground and the job can race after a long sleep. Check again under
+    // the same lock as manual saves so only one of them changes today's picture.
+    @Synchronized
+    fun refreshIfDue(context: Context, snapshot: BooxData.Snapshot? = null): Boolean {
+        if (!isDue(context)) return true
+        val data = snapshot ?: BooxData.load(context)
+        if (Thread.currentThread().isInterrupted || !isDue(context)) return true
+        return refresh(context, data)
     }
 
     /**
      * Draws today's picture with a fresh highlight and writes it over Pictures/e-reader-stats/e-reader-stats.png.
      * Returns true when saved.
      */
+    @Synchronized
     fun refresh(context: Context, s: BooxData.Snapshot, putDownAt: Date? = null): Boolean {
-        val q = pickQuotes(s, 1).firstOrNull() ?: return false
-        val now = Date()
+        // Avoid yesterday's quote when possible without saving its text in preferences.
+        val prefs = App.prefs(context)
+        val previous = if (prefs.contains(LAST_QUOTE)) prefs.getInt(LAST_QUOTE, 0) else null
+        val q = pickQuotes(s, 1, previous).firstOrNull() ?: return false
+        val local = ZonedDateTime.now()
+        val now = Date.from(local.toInstant())
         val bmp = render(context, q, if (putDownAt != null) Style.TITLE_PAGE else styleFor(now), now, putDownAt)
         val ok = saveOne(context, bmp)
-        if (ok) App.prefs(context).edit().putLong("wallpaperMadeAt", System.currentTimeMillis()).apply()
+        if (ok) prefs.edit()
+            .putLong(MADE, now.time)
+            .putString(PRINTED_DATE, local.toLocalDate().toString())
+            .putInt(LAST_QUOTE, q.text.hashCode())
+            .apply()
         return ok
     }
 

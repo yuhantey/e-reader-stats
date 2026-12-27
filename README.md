@@ -82,6 +82,10 @@ NeoReader, the app Boox uses to open your books, keeps three lists as you read. 
 
 The totals match Boox's own **Reading Statistics** screen: reading time adds up every reading-log entry, deleted highlights are skipped, and "books read" counts every book you've opened.
 
+**Daily wallpaper.** With **Change the quote every day** on, the app checks for a new local date at midnight without waking your Boox. If it slept overnight, give it time to update after waking, then put it to sleep again. Android can delay background work. Opening the app also checks for a missed update. Tap **Make my wallpaper** to change it manually.
+
+If the date looks old, open `Pictures/e-reader-stats/e-reader-stats.png` before opening the app. If the picture has today's date, reselect it in Boox Screensaver settings. If the picture itself is old, check that the app is unfrozen and open **Wallpapers → Troubleshooting** for the last saved date and background job.
+
 **Storage:** the wallpaper is one small picture (about 0.1 MB) in `Pictures/e-reader-stats`, replaced each time, so it never piles up. Tap **Remove my wallpapers** before uninstalling, or delete that folder.
 
 **Privacy:** the app has no internet permission. It only reads on your device, and it can't send your data anywhere.

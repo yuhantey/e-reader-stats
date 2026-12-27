@@ -11,8 +11,8 @@ android {
         applicationId = "com.yuhantey.ereaderstats"
         minSdk = 26
         targetSdk = 34
-        versionCode = 9
-        versionName = "0.6.0"
+        versionCode = 10
+        versionName = "0.6.1"
     }
 
     // Permanent signing key, supplied by GitHub Actions secrets. Never stored in the repo.
@@ -42,4 +42,8 @@ android {
     kotlinOptions {
         jvmTarget = "17"
     }
+}
+
+dependencies {
+    testImplementation("junit:junit:4.13.2")
 }

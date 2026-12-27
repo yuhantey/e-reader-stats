@@ -80,8 +80,8 @@ class MainActivity : Activity() {
             val s = BooxData.load(this)
             runOnUiThread {
                 snapshot = s
-                if (WallpapersActivity.shouldAutoUpdate(this)) {
-                    Thread { Wallpapers.refresh(this, s) }.start()
+                if (Wallpapers.isDue(this)) {
+                    Thread { Wallpapers.refreshIfDue(this, s) }.start()
                 }
                 updated.text = "Updated " + SimpleDateFormat("d MMM, h:mm a", Locale.getDefault()).format(Date())
                 val years = Stats.years(s)
