@@ -6,8 +6,11 @@ import kotlin.math.max
 /** Everything the dashboard shows for one period: all time (year = null) or one calendar year. */
 class Stats private constructor(val year: Int?) {
 
-    class BookLine(val book: BooxData.Book, val hours: Double, val highlights: Int?, val finishedHere: Boolean?)
-    class Award(val name: String, val title: String, val detail: String)
+    class BookLine(
+        val book: BooxData.Book, val hours: Double, val highlights: Int?,
+        val finishedHere: Boolean?, val quote: String?
+    )
+    class Award(val name: String, val title: String, val detail: String, val bookKey: String)
     class Share(val label: String, val hours: Double)
 
     var booksRead = 0; private set
@@ -19,8 +22,9 @@ class Stats private constructor(val year: Int?) {
     var finished = 0; private set
     var notFinished = 0; private set
 
-    var mostRead: BookLine? = null; private set
-    var mostReadQuote: String? = null; private set
+    val featured = ArrayList<BookLine>()
+    val mostRead get() = featured.firstOrNull()
+    val mostReadQuote get() = mostRead?.quote
 
     /** Minutes read in each hour of the day, 0..23. */
     val minutesByHour = DoubleArray(24)
@@ -33,17 +37,15 @@ class Stats private constructor(val year: Int?) {
     var topWeekday = -1; private set
     var usualSittingMin = 0; private set
 
-    var shareTitle = ""; private set
-    val shares = ArrayList<Share>()
+    var genres: List<Share> = emptyList(); private set
+    var authors: List<Share> = emptyList(); private set
+    val shares get() = genres.ifEmpty { authors }
 
     val awards = ArrayList<Award>()
 
-    /** Hours per month. Labels like "J", "F" or "Nov 25". */
+    /** Hours and unambiguous labels for the interactive month chart. */
     var chartLabels: List<String> = emptyList(); private set
     var chartHours: DoubleArray = DoubleArray(0); private set
-    var chartTitle = ""; private set
-    var chartNote = ""; private set
-
     val bookLines = ArrayList<BookLine>()
 
     companion object {
@@ -125,7 +127,8 @@ class Stats private constructor(val year: Int?) {
             if (e.durationMs > 0) msByBook[key] = (msByBook[key] ?: 0L) + e.durationMs
             if (e.durationMs > 0 || e.type == 1 || e.type == 6) active.add(key)
         }
-        val hlByBook = hls.mapNotNull { it.bookKey }.groupingBy { it }.eachCount()
+        val byBook = hls.filter { it.bookKey != null }.groupBy { it.bookKey!! }
+        val hlByBook = byBook.mapValues { it.value.size }
         active.addAll(hlByBook.keys)
         if (year == null) {
             // A different edition or a changed file ID can leave an extra library
@@ -149,7 +152,10 @@ class Stats private constructor(val year: Int?) {
                 else -> null // A current library flag does not date a historical finish.
             }
             val marks = if (s.highlightsAvailable) hlByBook[key] ?: 0 else null
-            bookLines += BookLine(b, (msByBook[key] ?: 0L) / 3_600_000.0, marks, finished)
+            val own = byBook[key].orEmpty()
+            val excerpt = own.filter { it.quote.length in 40..220 }.maxByOrNull { it.quote.length }
+                ?: own.minByOrNull { it.quote.length }
+            bookLines += BookLine(b, (msByBook[key] ?: 0L) / 3_600_000.0, marks, finished, excerpt?.quote)
         }
         bookLines.sortWith(compareByDescending<BookLine> { it.hours }.thenByDescending { it.highlights }
             .thenBy { it.book.title }.thenBy { it.book.key })
@@ -180,13 +186,13 @@ class Stats private constructor(val year: Int?) {
 
         // Never promote a runner-up if the actual leader has no reliable identity.
         val unassignedMs = timed.filter { it.bookKey == null }.sumOf { it.durationMs }
-        leader(msByBook, unassignedMs)?.let { key ->
-            mostRead = bookLines.find { it.book.key == key }
-            mostRead?.let { line ->
-                val own = hls.filter { it.bookKey == line.book.key }
-                mostReadQuote = (own.filter { it.quote.length in 40..220 }.maxByOrNull { it.quote.length }
-                    ?: own.minByOrNull { it.quote.length })?.quote
-            }
+        // Each displayed place must be certain, even if every unknown minute
+        // belonged to the next book. Stop at a tie instead of breaking it by title.
+        for ((index, line) in bookLines.take(3).withIndex()) {
+            val ms = msByBook[line.book.key] ?: break
+            val next = bookLines.getOrNull(index + 1)?.let { msByBook[it.book.key] } ?: 0L
+            if (ms - next <= unassignedMs) break
+            featured += line
         }
 
         // ---- when you read ----
@@ -224,7 +230,7 @@ class Stats private constructor(val year: Int?) {
         nightsPastMidnight = nights.size
         latestEvent?.let { e ->
             latestNight = clock(e.time)
-            if (!nightTie) s.books[e.bookKey]?.let { b -> awards += Award("Latest Night", b.title, "read until ${clock(e.time)}") }
+            if (!nightTie) s.books[e.bookKey]?.let { b -> awards += Award("Latest Night", b.title, "read until ${clock(e.time)}", b.key) }
         }
 
         // usual sitting: events closer than 10 minutes belong to one sitting
@@ -239,27 +245,27 @@ class Stats private constructor(val year: Int?) {
         if (sit > 0) sittings += sit
         if (sittings.isNotEmpty()) usualSittingMin = (sittings.sorted()[sittings.size / 2] / 60_000L).toInt()
 
-        // ---- what you read: genres when the library has tags, else authors ----
-        val tagged = bookLines.filter { it.book.tags.isNotEmpty() && it.hours > 0 }
-        val byLabel = HashMap<String, Double>()
-        if (tagged.size >= max(3, bookLines.size / 3)) {
-            shareTitle = "Genres"
-            tagged.forEach { byLabel[it.book.tags.first()] = (byLabel[it.book.tags.first()] ?: 0.0) + it.hours }
-        } else {
-            shareTitle = "Top authors"
-            bookLines.filter { it.hours > 0 && it.book.author.isNotBlank() }
-                .forEach { byLabel[it.book.author] = (byLabel[it.book.author] ?: 0.0) + it.hours }
+        // Only labelled, verified reading contributes to a breakdown.
+        fun breakdown(label: (BooxData.Book) -> String?): List<Share> {
+            val totals = mutableMapOf<String, Double>()
+            for (line in bookLines) {
+                if (line.hours <= 0) continue
+                val key = label(line.book)?.takeIf { it.isNotBlank() } ?: continue
+                totals[key] = (totals[key] ?: 0.0) + line.hours
+            }
+            val sorted = totals.entries.sortedByDescending { it.value }
+            val result = sorted.take(4).map { Share(it.key, it.value) }.toMutableList()
+            if (sorted.size > 4) result += Share("Other", sorted.drop(4).sumOf { it.value })
+            return result
         }
-        val sorted = byLabel.entries.sortedByDescending { it.value }
-        sorted.take(4).forEach { shares += Share(it.key, it.value) }
-        val rest = sorted.drop(4).sumOf { it.value }
-        if (rest > 0) shares += Share("Other", rest)
+        genres = breakdown { it.tags.firstOrNull() }
+        authors = breakdown { it.author }
 
         // ---- awards ----
         val unassignedMarks = hls.count { it.bookKey == null }.toLong()
         leader(hlByBook.mapValues { it.value.toLong() }, unassignedMarks)?.let { key ->
             val book = s.books[key] ?: return@let
-            awards.add(0, Award("Most Highlights", book.title, "${hlByBook[key]} highlights"))
+            awards.add(0, Award("Most Highlights", book.title, "${hlByBook[key]} highlights", book.key))
         }
         if (year == null || year == currentYear) {
             // Seven local dates, including today. A rolling 168 hours can span eight dates.
@@ -267,7 +273,7 @@ class Stats private constructor(val year: Int?) {
             val totals = recent.groupBy { it.bookKey }.mapValues { entry -> entry.value.sumOf { it.durationMs } }
             leader(totals.filterKeys { it != null }, totals[null] ?: 0L)?.let { key ->
                 val daysRead = recent.filter { it.bookKey == key }.map { dayIndex(it.time) }.distinct().size
-                s.books[key]?.let { awards += Award("Most Read Lately", it.title, "$daysRead of the last 7 days") }
+                s.books[key]?.let { awards += Award("Most Read Lately", it.title, "$daysRead of the last 7 days", it.key) }
             }
         }
 
@@ -285,10 +291,10 @@ class Stats private constructor(val year: Int?) {
             line.book to (dayIndex(end) - dayIndex(start) + 1)
         }
         spans.uniqueMax { -it.second }?.let { (book, daysRead) ->
-            awards += Award("Fastest Read", book.title, "finished in ${duration(daysRead)}")
+            awards += Award("Fastest Read", book.title, "finished in ${duration(daysRead)}", book.key)
         }
         spans.filter { it.second > 7 }.uniqueMax { it.second }?.let { (book, daysRead) ->
-            awards += Award("Slowest Read", book.title, "read over ${duration(daysRead)}")
+            awards += Award("Slowest Read", book.title, "read over ${duration(daysRead)}", book.key)
         }
         val chapters = hls.filter { it.chapter.isNotBlank() && it.bookKey in s.books }
             .groupingBy { it.bookKey to it.chapter }.eachCount().mapValues { it.value.toLong() }
@@ -296,41 +302,21 @@ class Stats private constructor(val year: Int?) {
             val count = chapters.getValue(entry)
             val book = s.books[entry.first] ?: return@let
             if (count >= 2) {
-                awards += Award("Most Highlighted Chapter", entry.second.take(40), "$count highlights · ${book.title}")
+                awards += Award("Most Highlighted Chapter", entry.second.take(40), "$count highlights · ${book.title}", book.key)
             }
         }
 
-        // ---- chart: hours per month ----
-        if (year != null) {
-            chartHours = DoubleArray(12)
-            timed.forEach { chartHours[cal(it.time).get(Calendar.MONTH)] += it.durationMs / 3_600_000.0 }
-            chartLabels = MONTHS.map { it.substring(0, 1) }
-            chartTitle = "Hours read each month"
-        } else if (timed.isNotEmpty()) {
-            val first = cal(timed.first().time)
-            val last = cal(timed.last().time)
-            val months = (last.get(Calendar.YEAR) - first.get(Calendar.YEAR)) * 12 + last.get(Calendar.MONTH) - first.get(Calendar.MONTH) + 1
-            chartHours = DoubleArray(months)
-            timed.forEach {
-                val c = cal(it.time)
-                val i = (c.get(Calendar.YEAR) - first.get(Calendar.YEAR)) * 12 + c.get(Calendar.MONTH) - first.get(Calendar.MONTH)
-                chartHours[i] += it.durationMs / 3_600_000.0
+        // A continuous month axis, including gaps between years.
+        if (timed.isNotEmpty()) {
+            fun month(t: Long) = cal(t).run { get(Calendar.YEAR) * 12 + get(Calendar.MONTH) }
+            val start = year?.times(12) ?: month(timed.first().time)
+            val count = if (year != null) 12 else month(timed.last().time) - start + 1
+            chartHours = DoubleArray(count)
+            timed.forEach { chartHours[month(it.time) - start] += it.durationMs / 3_600_000.0 }
+            chartLabels = List(count) {
+                val name = MONTHS[(start + it) % 12]
+                if (year == null) "$name ${(start + it) / 12}" else name
             }
-            chartLabels = (0 until months).map { i ->
-                val m = (first.get(Calendar.MONTH) + i) % 12
-                val y = first.get(Calendar.YEAR) + (first.get(Calendar.MONTH) + i) / 12
-                if (i == 0 || m == 0) MONTHS[m].substring(0, 1) + " '" + (y % 100) else MONTHS[m].substring(0, 1)
-            }
-            chartTitle = "Hours read each month"
-        }
-        val best = chartHours.indices.maxByOrNull { chartHours[it] }
-        if (best != null && chartHours[best] > 0) {
-            val name = if (year != null) MONTHS[best] else {
-                val first = cal(timed.first().time)
-                val m = (first.get(Calendar.MONTH) + best) % 12
-                MONTHS[m] + " " + (first.get(Calendar.YEAR) + (first.get(Calendar.MONTH) + best) / 12)
-            }
-            chartNote = "Most reading: $name (${"%.0f".format(chartHours[best])} h)"
         }
     }
 }

@@ -5,59 +5,105 @@ import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
 import android.view.View
+import android.widget.SeekBar
 import kotlin.math.max
 
-/**
- * Bar chart drawn for e-ink: pure black and white, no grey.
- * The highlighted bar is solid black; the others are outlined and striped,
- * so the difference shows on any e-ink screen.
- */
-class BarsView(
+/** Use the system slider for tapping, dragging, keyboard navigation and accessibility. */
+class JournalChart(
     context: Context,
     private val values: DoubleArray,
+    private val kind: Kind,
     private val labels: List<String>,
-    private val highlight: Int = -1,
-    private val stripeOthers: Boolean = false,
-    private val heightDp: Int = 110
-) : View(context) {
+    private val onSelect: (Int) -> String
+) : SeekBar(context) {
+    enum class Kind { MONTH, HOUR, WEEK }
 
-    private val density = resources.displayMetrics.density
-    private val solid = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.BLACK; style = Paint.Style.FILL }
-    private val line = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.BLACK; style = Paint.Style.STROKE; strokeWidth = 1.5f * density }
-    private val text = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.BLACK; textSize = 11f * density; textAlign = Paint.Align.CENTER }
+    private val d = resources.displayMetrics.density
+    private val textSizePx = (resources.configuration.screenWidthDp * .028f).coerceIn(10f, 17f) * d
+    private val ink = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = Color.BLACK
+        strokeWidth = 1.25f * d
+        textSize = textSizePx
+        textAlign = Paint.Align.CENTER
+    }
+    private val peak = values.indices.maxByOrNull { values[it] } ?: 0
 
-    override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
-        val w = MeasureSpec.getSize(widthMeasureSpec)
-        setMeasuredDimension(w, ((heightDp + 20) * density).toInt())
+    init {
+        thumb = null
+        progressDrawable = null
+        background = null
+        max = values.lastIndex
+        keyProgressIncrement = 1
+        progress = peak
+        contentDescription = onSelect(peak)
+        setOnSeekBarChangeListener(object : OnSeekBarChangeListener {
+            override fun onProgressChanged(bar: SeekBar, value: Int, fromUser: Boolean) {
+                contentDescription = onSelect(value)
+                invalidate()
+            }
+            override fun onStartTrackingTouch(bar: SeekBar) = Unit
+            override fun onStopTrackingTouch(bar: SeekBar) = Unit
+        })
+    }
+
+    override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
+        super.onSizeChanged(w, h, oldw, oldh)
+        val inset = if (values.size == 1) 0 else w / (2 * values.size)
+        setPadding(inset, 0, inset, 0)
     }
 
     override fun onDraw(canvas: Canvas) {
-        if (values.isEmpty()) return
-        val labelSpace = 18 * density
-        val top = 4 * density
-        val bottom = height - labelSpace
-        val n = values.size
-        val slot = width.toFloat() / n
-        val gap = if (n > 16) 2 * density else slot * 0.22f
-        val maxV = max(values.maxOrNull() ?: 0.0, 0.0001)
-        for (i in 0 until n) {
-            val h = ((values[i] / maxV) * (bottom - top)).toFloat()
-            val left = i * slot + gap / 2
-            val right = (i + 1) * slot - gap / 2
-            val y = bottom - max(h, if (values[i] > 0) 2 * density else 0f)
-            if (!stripeOthers || i == highlight) {
-                canvas.drawRect(left, y, right, bottom, solid)
-            } else if (values[i] > 0) {
-                canvas.drawRect(left, y, right, bottom, line)
-                var sy = bottom - 3 * density
-                while (sy > y) { canvas.drawLine(left, sy, right, sy, line); sy -= 4 * density }
+        val slot = width.toFloat() / values.size
+        val gap = slot * when {
+            kind == Kind.HOUR -> .38f
+            values.size == 1 -> .88f
+            values.size < 6 -> .58f
+            else -> .29f
+        }
+        val bottom = height - textSizePx * 1.8f
+        val top = if (kind == Kind.HOUR) slot * 1.3f else 2 * d
+        val maxValue = values[peak].coerceAtLeast(1e-9)
+        for (i in values.indices) {
+            val left = slot * i + gap / 2
+            val right = slot * (i + 1) - gap / 2
+            val bar = (values[i] / maxValue * (bottom - top)).toFloat()
+            val y = bottom - if (bar > 0) max(d, bar) else 0f
+            if (i == progress || kind == Kind.HOUR) {
+                canvas.drawRect(left, y, right, bottom, ink)
+                if (i == progress && (kind == Kind.HOUR || bar == 0f)) {
+                    canvas.drawCircle(slot * (i + .5f), y - slot.coerceAtMost(10 * d) * .68f,
+                        (slot * .29f).coerceIn(1.5f * d, 3 * d), ink)
+                }
+            } else if (bar > 0) {
+                canvas.save()
+                canvas.clipRect(left, y, right, bottom)
+                var x = left - bar
+                while (x < right) {
+                    canvas.drawLine(x, bottom, x + bar, y, ink)
+                    x += 4.2f * d
+                }
+                canvas.restore()
             }
         }
-        canvas.drawLine(0f, bottom, width.toFloat(), bottom, line)
-        val every = if (n > 16) max(1, n / 6) else 1
-        for (i in 0 until n) {
-            if (labels.size > i && labels[i].isNotEmpty() && (i % every == 0 || i == highlight)) {
-                canvas.drawText(labels[i], i * slot + slot / 2, height - 4 * density, text)
+        ink.strokeWidth = d
+        canvas.drawLine(0f, bottom, width.toFloat(), bottom, ink)
+        ink.strokeWidth = 1.25f * d
+        fun label(value: String, x: Float) {
+            val half = ink.measureText(value) / 2
+            canvas.drawText(value, x.coerceIn(half, max(half, width - half)), height - 4 * d, ink)
+        }
+        if (kind == Kind.HOUR) {
+            label("12 am", 0f)
+            label("Noon", width / 2f)
+            label("12 am", width.toFloat())
+        } else if (kind == Kind.WEEK || labels.first().length == 3) {
+            labels.forEachIndexed { i, s -> label(s.take(1), slot * (i + .5f)) }
+        } else {
+            // Leave room for the year, even across a long all-time history.
+            val count = (width / ink.measureText(" Dec 2026  ")).toInt().coerceIn(1, labels.size)
+            repeat(count) {
+                val i = if (count == 1) 0 else (it * labels.lastIndex / (count - 1))
+                label(labels[i], slot * (i + .5f))
             }
         }
     }
@@ -67,10 +113,10 @@ class BarsView(
 class ShareBarView(context: Context, private val parts: DoubleArray) : View(context) {
     private val density = resources.displayMetrics.density
     private val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.BLACK; style = Paint.Style.FILL }
-    private val line = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.BLACK; style = Paint.Style.STROKE; strokeWidth = 1.5f * density }
+    private val line = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.BLACK; style = Paint.Style.STROKE; strokeWidth = 1f * density }
 
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
-        setMeasuredDimension(MeasureSpec.getSize(widthMeasureSpec), (26 * density).toInt())
+        setMeasuredDimension(MeasureSpec.getSize(widthMeasureSpec), (16 * density).toInt())
     }
 
     override fun onDraw(canvas: Canvas) {

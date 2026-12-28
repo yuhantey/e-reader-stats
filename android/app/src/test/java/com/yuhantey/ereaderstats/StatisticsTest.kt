@@ -271,4 +271,52 @@ class StatisticsTest {
         assertEquals("finished in 2 days", stats.award("Fastest Read")?.detail)
         assertEquals("2 highlights · Orchard", stats.award("Most Highlighted Chapter")?.detail)
     }
+
+    @Test fun rankedCoversStopAtFirstUncertainPlace() {
+        val third = log("c", "Cliff", 9)
+        val fourth = log("d", "Forest", 2)
+        val books = listOf(orchard, harbour, third, fourth)
+        assertEquals(listOf("a", "b", "c"), read(books).stats().featured.map { it.book.key })
+        val unknown = log("x", "Unidentified", 1) - "md5"
+        assertEquals(listOf("a"), read(books + unknown).stats().featured.map { it.book.key })
+        assertEquals(listOf("a"), read(books + log("c", "Cliff", 1)).stats().featured.map { it.book.key })
+        assertTrue(read(books + (orchard - "md5")).stats().featured.isEmpty())
+        assertTrue(read(emptyList(), listOf(mark("a")), listOf(lib("a", "Orchard", "A. Lin"))).stats().featured.isEmpty())
+    }
+
+    @Test fun sameTitleDetailsAndAwardsUseExactBookAndYear() {
+        val sameName = log("b", "Orchard", 80) + ("author" to "B. Lee")
+        val marks = listOf(mark("a", "Only the first book"), mark("b", "Only the second book"),
+            mark("b", "A second mark for B"), mark("a", quote, "2025-01-01"), mark("missing", "Unassigned"))
+        val data = read(listOf(orchard, sameName), marks)
+        val st = data.stats()
+        assertEquals(listOf("Only the first book", "A second mark for B"), st.featured.map { it.quote })
+        assertNull(st.award("Most Highlights"))
+        val winner = read(listOf(orchard, sameName), marks.dropLast(1)).stats().award("Most Highlights")
+        assertEquals("b", winner?.bookKey)
+        assertEquals(quote, data.stats(2025).bookLines.single().quote)
+        assertEquals(4, st.highlights)
+    }
+
+    @Test fun monthChartIncludesGapsAndLabelsAcrossYears() {
+        val data = read(listOf(orchard, log("b", "Harbour", 30, "2025-12-31")))
+        val all = data.stats(null)
+        assertEquals(13, all.chartHours.size)
+        assertEquals("Dec 2025", all.chartLabels.first())
+        assertEquals("Dec 2026", all.chartLabels.last())
+        assertEquals(0.0, all.chartHours[1], 0.0)
+        assertEquals(all.hours, all.chartHours.sum(), 1e-8)
+        assertEquals(12, data.stats().chartHours.size)
+        assertEquals("Dec", data.stats().chartLabels.last())
+    }
+
+    @Test fun genreAndAuthorViewsOnlyUseVerifiedLabels() {
+        val st = read(listOf(orchard, harbour, orchard - "md5"), books = listOf(
+            lib("a", "Orchard", "A. Lin") + ("tags" to "Essays,Other")
+        )).stats()
+        assertEquals(listOf("Essays"), st.genres.map { it.label })
+        assertEquals(listOf("A. Lin", "B. Lee"), st.authors.map { it.label })
+        assertEquals(2.0, st.genres.single().hours, 0.0)
+        assertTrue(st.authors.sumOf { it.hours } < st.hours)
+    }
 }
