@@ -236,9 +236,50 @@ class StatisticsTest {
         assertEquals("a", s.highlights.single().bookKey)
         assertEquals(1, s.stats(null).booksRead)
         assertTrue(s.stats(null).bookLines.single().finishedHere == true)
+        // Different IDs, same title and author, and no other candidate: one book, and its finish counts.
         val separate = read(listOf(orchard), books = listOf(library - "digest")).stats(null)
         assertEquals(1, separate.bookLines.size)
-        assertNull(separate.bookLines.single().finishedHere)
+        assertTrue(separate.bookLines.single().finishedHere == true)
+    }
+
+    @Test fun titleJoinIgnoresCaseFileExtensionAndAuthorDots() {
+        val log = log("x", "orchard.epub", 120) + ("author" to "A Lin")
+        val s = read(listOf(log, harbour), books = listOf(lib("lib-1", "Orchard", "A. Lin", true)))
+        val st = s.stats(null)
+        assertEquals(listOf("Orchard", "Harbour"), st.bookLines.map { it.book.title })
+        assertEquals(1, st.finished)
+        assertEquals("Orchard", st.mostRead?.book?.title)
+        assertEquals("x", st.bookLines.first().book.key)
+    }
+
+    @Test fun titleJoinNeverPicksBetweenTwoCandidates() {
+        val twins = listOf(lib("l1", "Orchard", "", true), lib("l2", "Orchard", "", false))
+        val st = read(listOf(log("x", "Orchard", 120)), books = twins).stats(null)
+        val line = st.bookLines.single { it.book.key == "x" }
+        assertNull(line.finishedHere)
+        val twoLogs = read(listOf(log("x", "Orchard", 120), log("y", "Orchard", 30)),
+            books = listOf(lib("l1", "Orchard", "", true))).stats(null)
+        assertTrue(twoLogs.bookLines.none { it.finishedHere == true && it.book.key in setOf("x", "y") })
+    }
+
+    @Test fun titleJoinNeedsMatchingAuthors() {
+        val st = read(listOf(orchard), books = listOf(lib("l1", "Orchard", "Someone Else", true))).stats(null)
+        assertNull(st.bookLines.single { it.book.key == "a" }.finishedHere)
+    }
+
+    @Test fun spellingsOfOneTitleInTheLogDoNotHideTheBook() {
+        val s = read(listOf(log("a", "Orchard", 60), log("a", "orchard.EPUB", 60), harbour))
+        val st = s.stats()
+        assertEquals("Orchard", st.mostRead?.book?.title)
+        assertEquals(2.0, st.bookLines.first().hours, 0.0)
+        assertTrue(s.events.none { it.bookKey == null })
+    }
+
+    @Test fun mostReadLatelyLooksBackThirtyDaysInAQuietWeek() {
+        val rows = listOf(log("a", "Orchard", 40, "2026-12-10"), log("a", "Orchard", 40, "2026-12-12"))
+        assertEquals("2 of the last 30 days", read(rows).stats().award("Most Read Lately")?.detail)
+        val peek = read(listOf(log("a", "Orchard", 5, "2026-12-26"))).stats()
+        assertNull(peek.award("Most Read Lately"))
     }
 
     @Test fun doNotPromoteRunnerUpWhenMissingDataCanChangeAwards() {

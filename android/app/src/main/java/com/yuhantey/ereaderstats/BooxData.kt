@@ -3,7 +3,11 @@ package com.yuhantey.ereaderstats
 import android.content.Context
 import android.net.Uri
 
-/** Read NeoReader without guessing identities from paths, titles or quoted text. */
+/**
+ * Read NeoReader without guessing identities from paths or quoted text.
+ * A reading-log book and a library book are joined by ID, or else only when their
+ * title and author agree and neither side has any other possible partner.
+ */
 object BooxData {
     internal enum class Source(val label: String, val uri: String) {
         LIBRARY("library", "content://com.onyx.content.database.ContentProvider/Metadata"),
@@ -116,7 +120,8 @@ object BooxData {
         library.orEmpty().forEach { row ->
             val key = ids.resolve(row.digest ?: row.hash, row.doc) ?: return@forEach
             val e = evidence(key)
-            e.describe(row.title, row.author)
+            e.fromLibrary = true
+            e.describe(row.title, row.author, library = true)
             e.opened = e.opened || row.opened
             row.status?.let { e.statuses.add(it) }
             if (row.tags.isNotEmpty()) e.tags.add(row.tags)
@@ -124,14 +129,16 @@ object BooxData {
         logs.orEmpty().forEach { row ->
             val key = ids.resolve(row.hash, row.doc) ?: return@forEach
             val e = evidence(key)
+            e.fromLog = true
             e.describe(row.title, row.author)
             if (row.type == 6) e.finishes.add(row.time)
         }
+        val merged = joinByTitle(candidates)
         val books = mutableMapOf<String, Book>()
         candidates.forEach { (key, evidence) -> evidence.book(key)?.let { books[key] = it } }
 
         // A conflicting title or author invalidates the key even on earlier rows.
-        fun confirmed(hash: String?, doc: String?) = ids.resolve(hash, doc)?.takeIf { it in books }
+        fun confirmed(hash: String?, doc: String?) = ids.resolve(hash, doc)?.let { merged[it] ?: it }?.takeIf { it in books }
         val events = logs.orEmpty().map { row ->
             Event(row.type, row.time, confirmed(row.hash, row.doc), row.ms)
         }
@@ -180,26 +187,94 @@ object BooxData {
         }
     }
 
+    /**
+     * Joins a library-only book to a log-only book when their title and author agree and
+     * each is the other's only possible partner. Two books that share a title stay apart.
+     * The log's key is kept, so reading time and highlights stay where they were.
+     * Returns library key -> log key for every join made.
+     */
+    private fun joinByTitle(candidates: MutableMap<String, Evidence>): Map<String, String> {
+        fun compatible(a: Evidence, b: Evidence): Boolean {
+            val title = a.normalTitle() ?: return false
+            if (title != b.normalTitle()) return false
+            val x = a.normalAuthor()
+            val y = b.normalAuthor()
+            return x == null || y == null || x == y
+        }
+        val libraryOnly = candidates.filter { it.value.fromLibrary && !it.value.fromLog && it.value.valid() }
+        val logOnly = candidates.filter { it.value.fromLog && !it.value.fromLibrary && it.value.valid() }
+        val joins = mutableMapOf<String, String>()
+        for ((logKey, logEvidence) in logOnly) {
+            val partner = libraryOnly.filter { compatible(logEvidence, it.value) }.keys.singleOrNull() ?: continue
+            val partnerEvidence = libraryOnly.getValue(partner)
+            if (logOnly.count { compatible(it.value, partnerEvidence) } != 1) continue
+            joins[partner] = logKey
+        }
+        for ((libraryKey, logKey) in joins) {
+            candidates.remove(libraryKey)?.let { candidates.getValue(logKey).absorb(it) }
+        }
+        return joins
+    }
+
+    /** Lower case, no file extension, single spaces: "Meditations.epub" and "meditations" agree. */
+    internal fun normalTitle(title: String): String = title.trim()
+        .replace(Regex("\\.(epub|pdf|mobi|azw3?|txt|fb2|djvu|cbz|cbr|docx?)$", RegexOption.IGNORE_CASE), "")
+        .replace(Regex("\\s+"), " ").trim().lowercase()
+
+    /** Lower case, no dots, single spaces: "A. Lin" and "a lin" agree. */
+    internal fun normalAuthor(author: String): String = author.replace(".", " ")
+        .replace(Regex("\\s+"), " ").trim().lowercase()
+
     private class Evidence {
-        private val titles = mutableSetOf<String>()
-        private val authors = mutableSetOf<String>()
+        // Original spellings by their normal form; the library's spelling wins for display.
+        private val titles = mutableMapOf<String, MutableSet<String>>()
+        private val libraryTitles = mutableMapOf<String, String>()
+        private val authors = mutableMapOf<String, MutableSet<String>>()
         val statuses = mutableSetOf<String>()
         val finishes = mutableSetOf<Long>()
         val tags = mutableSetOf<List<String>>()
         var opened = false
+        var fromLibrary = false
+        var fromLog = false
 
-        fun describe(title: String?, author: String?) {
-            title?.let { titles.add(it) }
-            author?.let { authors.add(it) }
+        fun describe(title: String?, author: String?, library: Boolean = false) {
+            title?.let {
+                val n = normalTitle(it)
+                titles.getOrPut(n) { mutableSetOf() }.add(it)
+                if (library) libraryTitles.putIfAbsent(n, it)
+            }
+            author?.let { a -> normalAuthor(a).takeIf { it.isNotEmpty() }?.let { authors.getOrPut(it) { mutableSetOf() }.add(a) } }
+        }
+
+        fun absorb(other: Evidence) {
+            other.titles.forEach { (n, set) -> titles.getOrPut(n) { mutableSetOf() }.addAll(set) }
+            other.libraryTitles.forEach { (n, t) -> libraryTitles.putIfAbsent(n, t) }
+            other.authors.forEach { (n, set) -> authors.getOrPut(n) { mutableSetOf() }.addAll(set) }
+            statuses.addAll(other.statuses)
+            finishes.addAll(other.finishes)
+            tags.addAll(other.tags)
+            opened = opened || other.opened
+            fromLibrary = fromLibrary || other.fromLibrary
+            fromLog = fromLog || other.fromLog
+        }
+
+        fun normalTitle(): String? = titles.keys.singleOrNull()
+        fun normalAuthor(): String? = authors.keys.singleOrNull()
+
+        fun valid(): Boolean {
+            val n = titles.keys.singleOrNull() ?: return false
+            return authors.size <= 1 && n !in setOf("untitled book", "untitled", "unknown", "null")
         }
 
         fun book(key: String): Book? {
-            // Keep punctuation and the complete title. Never pick a winner by cursor order.
-            val title = titles.singleOrNull() ?: return null
-            if (authors.size > 1 || title.lowercase() in setOf("untitled book", "untitled", "unknown", "null")) return null
+            if (!valid()) return null
+            // Never pick a spelling by cursor order: the library's first, else the shortest, then A–Z.
+            val n = titles.keys.single()
+            val title = libraryTitles[n] ?: titles.getValue(n).sortedWith(compareBy({ it.length }, { it })).first()
+            val author = authors.values.singleOrNull()?.sortedWith(compareBy({ it.length }, { it }))?.last().orEmpty()
             val status = statuses.singleOrNull()
             val finished = finishes.isNotEmpty() || status == "2"
-            return Book(key, title, authors.singleOrNull().orEmpty(), finished,
+            return Book(key, title, author, finished,
                 finishes.minOrNull() ?: 0L, tags.singleOrNull().orEmpty(), opened,
                 finished || status == "0" || status == "1")
         }

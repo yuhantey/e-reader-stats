@@ -269,11 +269,16 @@ class Stats private constructor(val year: Int?) {
         }
         if (year == null || year == currentYear) {
             // Seven local dates, including today. A rolling 168 hours can span eight dates.
-            val recent = timed.filter { dayIndex(it.time) in (today - 6)..today }
-            val totals = recent.groupBy { it.bookKey }.mapValues { entry -> entry.value.sumOf { it.durationMs } }
-            leader(totals.filterKeys { it != null }, totals[null] ?: 0L)?.let { key ->
+            // With no clear leader in a quiet week, look at the last 30 dates instead.
+            // A leader needs at least 15 minutes, so a quick look doesn't win.
+            for (window in listOf(7, 30)) {
+                val recent = timed.filter { dayIndex(it.time) in (today - (window - 1))..today }
+                val totals = recent.groupBy { it.bookKey }.mapValues { entry -> entry.value.sumOf { it.durationMs } }
+                val key = leader(totals.filterKeys { it != null }, totals[null] ?: 0L) ?: continue
+                if ((totals[key] ?: 0L) < 15 * 60_000L) continue
                 val daysRead = recent.filter { it.bookKey == key }.map { dayIndex(it.time) }.distinct().size
-                s.books[key]?.let { awards += Award("Most Read Lately", it.title, "$daysRead of the last 7 days", it.key) }
+                s.books[key]?.let { awards += Award("Most Read Lately", it.title, "$daysRead of the last $window days", it.key) }
+                break
             }
         }
 
