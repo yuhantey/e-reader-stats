@@ -40,7 +40,7 @@ class JournalPage(
     private val body = (widthDp * .035f).coerceIn(12f, 21f)
     private val heading = (widthDp * .053f).coerceIn(18f, 34f)
     private val period = action("").apply {
-        contentDescription = "Reading period"
+        contentDescription = t(R.string.j_period)
         setOnClickListener(choosePeriod)
     }
     private val sections = column()
@@ -54,12 +54,12 @@ class JournalPage(
             minimumHeight = pct(13.4)
             setPadding(gap, 0, pct(2.7), 0)
             addView(art(R.drawable.journal_book), LayoutParams(pct(5.6), pct(4.6)))
-            addView(label("Reading Journal", heading, bold).apply {
+            addView(label(t(R.string.j_title), heading, bold).apply {
                 setPadding(pct(2.0), 0, 0, 0)
             }, weight())
             addView(period)
             addView(action("•••").apply {
-                contentDescription = "Reading journal options"
+                contentDescription = t(R.string.j_options)
                 letterSpacing = .09f
                 setOnClickListener(options)
             })
@@ -72,20 +72,20 @@ class JournalPage(
         period.isEnabled = false
         sections.removeAllViews()
         lines.clear()
-        sections.addView(message("Reading your Boox…"))
+        sections.addView(message(t(R.string.j_loading)))
     }
 
     fun show(st: Stats, data: BooxData.Snapshot) {
-        period.text = resources.getString(R.string.journal_dropdown, st.year?.toString() ?: "All time")
-        period.contentDescription = "Reading period, " + (st.year ?: "All time")
+        period.text = resources.getString(R.string.journal_dropdown, st.year?.toString() ?: t(R.string.all_time))
+        period.contentDescription = t(R.string.j_period_named, st.year?.toString() ?: t(R.string.all_time))
         period.isEnabled = true
         sections.removeAllViews()
         st.bookLines.associateByTo(lines) { it.book.key }
         if (data.problems.isNotEmpty()) sections.addView(message(data.problems.joinToString("\n")))
         if (!data.readingAvailable || (data.events.isEmpty() && data.highlights.isEmpty() && st.bookLines.isEmpty())) {
             sections.addView(message(if (data.problems.isNotEmpty())
-                "Open ••• → Wallpapers → Troubleshooting to check access."
-            else "No reading yet. Read in NeoReader, then tap ••• → Refresh."))
+                t(R.string.j_access)
+            else t(R.string.j_empty)))
             sections.addView(art(R.drawable.breakwater), LayoutParams(MATCH_PARENT, pct(18.5)))
             return
         }
@@ -101,14 +101,14 @@ class JournalPage(
 
     private fun headline(st: Stats) {
         val minutes = (st.hours * 60).roundToInt()
-        val time = if (minutes == 0 && st.hours > 0) numberWithUnit("<1", "m") else
-            numberWithUnit((minutes / 60).toString(), "h").apply {
+        val time = if (minutes == 0 && st.hours > 0) numberWithUnit("<1", t(R.string.unit_m)) else
+            numberWithUnit((minutes / 60).toString(), t(R.string.unit_h)).apply {
                 append(" ")
-                append(numberWithUnit("%02d".format(Locale.US, minutes % 60), "m"))
+                append(numberWithUnit("%02d".format(Locale.US, minutes % 60), t(R.string.unit_m)))
             }
         val hero = FrameLayout(context).apply {
             addView(art(R.drawable.coast), FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
-            addView(label("Reading time", body), offset(55.0, 5.6, WRAP_CONTENT))
+            addView(label(t(R.string.j_reading_time), body), offset(55.0, 5.6, WRAP_CONTENT))
             addView(label(time, widthDp * .15f, regular).apply {
                 letterSpacing = -.04f
                 gravity = Gravity.CENTER_VERTICAL
@@ -118,9 +118,9 @@ class JournalPage(
         }
         sections.addView(hero, LayoutParams(MATCH_PARENT, pct(47.0)))
         facts(listOf(
-            st.booksRead.toString() to "Books",
-            (st.highlights?.toString() ?: "—") to "Highlights",
-            numberWithUnit(st.bestStreak.toString(), "d") to "Best streak"
+            st.booksRead.toString() to t(R.string.j_books),
+            (st.highlights?.toString() ?: "—") to t(R.string.j_highlights),
+            numberWithUnit(st.bestStreak.toString(), t(R.string.unit_d)) to t(R.string.j_best_streak)
         ), large = true)
     }
 
@@ -128,11 +128,11 @@ class JournalPage(
         if (st.hours <= 0) return
         val group = section()
         val fraction = st.featured.sumOf { it.hours } / st.hours
-        val caption = if (st.featured.isEmpty()) "" else "${(fraction * 100).roundToInt()}% of reading time"
-        group.addView(title("Most read", label(caption, body * 1.14f, italic)))
+        val caption = if (st.featured.isEmpty()) "" else t(R.string.j_share_of_time, (fraction * 100).roundToInt())
+        group.addView(title(t(R.string.j_most_read), label(caption, body * 1.14f, italic)))
         if (st.featured.isEmpty()) {
             group.addView(art(R.drawable.award_boat), centered(pct(14.0), pct(14.0)))
-            group.addView(label("No confirmed leader", heading, regular).apply {
+            group.addView(label(t(R.string.j_no_leader), heading, regular).apply {
                 gravity = Gravity.CENTER
                 setPadding(0, pct(1.0), 0, pct(4.5))
             })
@@ -189,17 +189,17 @@ class JournalPage(
     private fun activity(st: Stats) {
         if (st.chartHours.isNotEmpty()) {
             val group = section()
-            group.addView(plot(JournalChart.Kind.MONTH, "Reading activity", st.chartHours, st.chartLabels))
+            group.addView(plot(JournalChart.Kind.MONTH, t(R.string.j_activity), st.chartHours, st.chartLabels))
         }
         val known = st.finished + st.notFinished == st.booksRead
         val finished = if (known || st.finished > 0) st.finished.toString() else "—"
         val unfinished = if (known) st.notFinished.toString() else "—"
         val historical = st.year != null && st.year < Calendar.getInstance().get(Calendar.YEAR)
         facts(listOf(
-            "%,d".format(st.pagesRead) to "Pages read",
-            "$finished / $unfinished" to "Finished / unfinished",
-            if (historical) duration(st.hours / 12) to "Per month"
-            else numberWithUnit(st.currentStreak.toString(), "d") to "Current streak"
+            "%,d".format(st.pagesRead) to t(R.string.j_pages),
+            "$finished / $unfinished" to t(R.string.j_finished_unfinished),
+            if (historical) duration(st.hours / 12) to t(R.string.j_per_month)
+            else numberWithUnit(st.currentStreak.toString(), t(R.string.unit_d)) to t(R.string.j_current_streak)
         ), wideMiddle = true)
     }
 
@@ -212,23 +212,23 @@ class JournalPage(
                 fit(1, widthDp * .085f)
                 gravity = Gravity.CENTER_VERTICAL
             }, offset(53.0, 3.4, pct(10.0)))
-            addView(label("Peak hour · ${Stats.hourLabel(st.peakHour)}", small),
+            addView(label(t(R.string.j_peak_hour, Stats.hourLabel(st.peakHour, st.words)), small),
                 offset(53.0, 14.0, WRAP_CONTENT))
         }
         sections.addView(hero, LayoutParams(MATCH_PARENT, pct(28.0)).apply { topMargin = pct(3.2) })
         val charts = row().apply {
             setPadding(gap, pct(4.6), gap, pct(2.0))
             gravity = Gravity.TOP
-            addView(plot(JournalChart.Kind.HOUR, "By hour", st.minutesByHour,
-                (0..23).map { Stats.hourLabel(it) }), weight())
+            addView(plot(JournalChart.Kind.HOUR, t(R.string.j_by_hour), st.minutesByHour,
+                (0..23).map { Stats.hourLabel(it, st.words) }), weight())
             addView(View(context), LayoutParams(pct(5.4), 1))
-            addView(plot(JournalChart.Kind.WEEK, "By weekday", st.minutesByWeekday, Stats.WEEKDAYS.toList()), weight())
+            addView(plot(JournalChart.Kind.WEEK, t(R.string.j_by_weekday), st.minutesByWeekday, st.words.weekdays), weight())
         }
         sections.addView(charts)
         facts(listOf(
-            (if (st.usualSittingMin > 0) numberWithUnit(st.usualSittingMin.toString(), "m") else "<1m") to "Usual sitting",
-            st.nightsPastMidnight.toString() to "Past midnight",
-            (st.latestNight ?: "—") to "Latest night"
+            (if (st.usualSittingMin > 0) numberWithUnit(st.usualSittingMin.toString(), t(R.string.unit_m)) else t(R.string.dur_under_minute)) to t(R.string.j_usual_sitting),
+            st.nightsPastMidnight.toString() to t(R.string.j_past_midnight),
+            (st.latestNight ?: "—") to t(R.string.j_latest_night)
         ))
     }
 
@@ -253,7 +253,7 @@ class JournalPage(
         val canSwitch = st.genres.isNotEmpty() && st.authors.isNotEmpty()
         val chooser = if (canSwitch) action("") else label("", body)
         fun select(genres: Boolean) {
-            val name = if (genres) "Genres" else "Authors"
+            val name = if (genres) t(R.string.j_genres) else t(R.string.j_authors)
             chooser.text = if (canSwitch) resources.getString(R.string.journal_dropdown, name) else name
             val shares = if (genres) st.genres else st.authors
             val total = shares.sumOf { it.hours }
@@ -282,27 +282,26 @@ class JournalPage(
                 list.addView(line)
             }
             if (st.hours - total > .00001) {
-                list.addView(label("Based on ${duration(total)} with known " +
-                    if (genres) "genres" else "authors", small))
+                list.addView(label(t(if (genres) R.string.j_based_genres else R.string.j_based_authors, duration(total)), small))
             }
         }
         select(st.genres.isNotEmpty())
         if (canSwitch) chooser.setOnClickListener {
             PopupMenu(context, chooser, Gravity.END).apply {
-                menu.add(0, 1, 0, "Genres").setOnMenuItemClickListener { select(true); true }
-                menu.add(0, 2, 1, "Authors").setOnMenuItemClickListener { select(false); true }
+                menu.add(0, 1, 0, t(R.string.j_genres)).setOnMenuItemClickListener { select(true); true }
+                menu.add(0, 2, 1, t(R.string.j_authors)).setOnMenuItemClickListener { select(false); true }
                 show()
             }
         }
-        group.addView(title("What you read", chooser))
+        group.addView(title(t(R.string.j_what_you_read), chooser))
         list.setPadding(0, 0, 0, pct(4.0))
         group.addView(list)
     }
 
     private fun awards(st: Stats) {
         val group = section()
-        val showMore = action("See all ${st.awards.size}  ▾")
-        group.addView(title("Reading awards", showMore.takeIf { st.awards.size > 3 }))
+        val showMore = action(t(R.string.j_see_all, st.awards.size))
+        group.addView(title(t(R.string.j_awards), showMore.takeIf { st.awards.size > 3 }))
         val top = st.awards.take(3)
         val compact = top.size == 3 && top.all { it.title.length < 14 }
         val first = if (compact) row().apply { gravity = Gravity.TOP } else column()
@@ -325,7 +324,7 @@ class JournalPage(
             val caption = column().apply {
                 setPadding(if (tile) dp(2) else pct(3.2), 0, dp(2), 0)
                 val align = if (tile) Gravity.CENTER else Gravity.START
-                addView(label(award.name, small).apply { gravity = align })
+                addView(label(st.words.awardName(award.name), small).apply { gravity = align })
                 addView(label(award.title, if (tile) heading * .87f else heading, bold).apply {
                     gravity = align
                     setPadding(0, pct(.7), 0, pct(.7))
@@ -350,14 +349,14 @@ class JournalPage(
         showMore.setOnClickListener {
             val expand = more.visibility == GONE
             more.visibility = if (expand) VISIBLE else GONE
-            showMore.text = if (expand) "Show fewer  ▴" else "See all ${st.awards.size}  ▾"
+            showMore.text = if (expand) t(R.string.j_show_fewer) else t(R.string.j_see_all, st.awards.size)
         }
     }
 
     private fun library(st: Stats) {
         val group = section()
         val info = label(resources.getString(R.string.journal_expand_books, st.booksRead), body)
-        val head = title("All books", info)
+        val head = title(t(R.string.j_all_books), info)
         val shelf = column()
         group.addView(head)
         group.addView(shelf)
@@ -382,8 +381,8 @@ class JournalPage(
                     addView(column().apply {
                         gravity = Gravity.END
                         addView(label(duration(line.hours), body))
-                        addView(label(if (line.finishedHere == true) "Finished"
-                            else line.highlights?.let { "$it hl" } ?: "—", small))
+                        addView(label(if (line.finishedHere == true) t(R.string.j_finished)
+                            else line.highlights?.let { t(R.string.j_hl_short, it) } ?: "—", small))
                     })
                     setOnClickListener { toggle(details, line, st) }
                 }
@@ -391,7 +390,7 @@ class JournalPage(
                 shelf.addView(entry)
                 shelf.addView(details)
             }
-            if (end < st.booksRead) shelf.addView(action("Show more  ▾").apply {
+            if (end < st.booksRead) shelf.addView(action(t(R.string.j_show_more)).apply {
                 setOnClickListener {
                     shelf.removeView(it)
                     appendBatch(end)
@@ -418,18 +417,18 @@ class JournalPage(
             setPadding(pct(3.2), dp(4), pct(1.0), pct(3.2))
             background = GradientDrawable().apply { setStroke(dp(1), Color.BLACK) }
             addView(title(line.book.title, action("×").apply {
-                contentDescription = "Close book details"
+                contentDescription = t(R.string.j_close_details)
                 textSize = heading
                 setOnClickListener { toggle(panel, line, st) }
             }))
             if (line.book.author.isNotBlank()) addView(label(line.book.author, body, italic))
-            val marks = line.highlights?.let { "$it highlights" } ?: "Highlights unavailable"
+            val marks = line.highlights?.let { st.words.highlights(it) } ?: t(R.string.j_highlights_unavailable)
             val status = when (line.finishedHere) {
-                true -> "Finished"
-                false -> "Unfinished"
+                true -> t(R.string.j_finished)
+                false -> t(R.string.j_unfinished)
                 null -> null
             }
-            addView(label(listOfNotNull(duration(line.hours) + " read", marks, status).joinToString("  ·  "), small)
+            addView(label(listOfNotNull(t(R.string.j_read_time, duration(line.hours)), marks, status).joinToString("  ·  "), small)
                 .apply { setPadding(0, dp(5), 0, dp(5)) })
             if (line.quote != null) {
                 addView(label("“${line.quote}”", heading * .86f, italic).apply {
@@ -437,7 +436,7 @@ class JournalPage(
                     ellipsize = TextUtils.TruncateAt.END
                 })
             } else if (st.hours > 0) {
-                addView(label("%.1f%% of reading time".format(line.hours / st.hours * 100), small))
+                addView(label(t(R.string.j_share_pct, line.hours / st.hours * 100), small))
             }
         }
         panel.addView(note, LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { bottomMargin = pct(3.6) })
@@ -526,6 +525,8 @@ class JournalPage(
     private fun dp(value: Int) = (value * density).roundToInt()
     private fun pct(value: Double) = (widthDp * density * value / 100).roundToInt()
 
+    private fun t(id: Int, vararg args: Any): String = resources.getString(id, *args)
+
     private fun numberWithUnit(value: String, unit: String) = SpannableStringBuilder(value).apply {
         val start = length
         append(unit)
@@ -536,9 +537,9 @@ class JournalPage(
     private fun duration(hours: Double): String {
         val mins = (hours * 60).roundToInt()
         return when {
-            hours > 0 && mins == 0 -> "<1m"
-            mins < 60 -> "${mins}m"
-            else -> "%dh %02dm".format(Locale.US, mins / 60, mins % 60)
+            hours > 0 && mins == 0 -> t(R.string.dur_under_minute)
+            mins < 60 -> t(R.string.dur_minutes, mins)
+            else -> t(R.string.dur_hours_minutes, mins / 60, mins % 60)
         }
     }
 }

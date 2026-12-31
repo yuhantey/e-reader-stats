@@ -1,0 +1,109 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="language" formatted="false">语言</string>
+    <string name="language_system" formatted="false">跟随系统</string>
+    <string name="other" formatted="false">其他</string>
+    <string name="am" formatted="false">上午</string>
+    <string name="pm" formatted="false">下午</string>
+    <string name="fmt_highlights" formatted="true">%d 句划线</string>
+    <string name="fmt_last_days" formatted="true">最近 %2$d 天里读了 %1$d 天</string>
+    <string name="fmt_finished_in" formatted="true">%s 读完</string>
+    <string name="fmt_read_over" formatted="true">读了 %s</string>
+    <string name="fmt_read_until" formatted="true">读到 %s</string>
+    <string name="fmt_chapter" formatted="true">%1$d 句划线 · %2$s</string>
+    <string name="fmt_day" formatted="true">%d 天</string>
+    <string name="fmt_days" formatted="true">%d 天</string>
+    <string name="fmt_weeks" formatted="true">%d 周</string>
+    <string name="fmt_months" formatted="true">%d 个月</string>
+    <string name="fmt_month_year" formatted="true">%2$d年%1$s</string>
+    <string name="award_most_highlights" formatted="false">最多划线</string>
+    <string name="award_most_read_lately" formatted="false">最近最常读</string>
+    <string name="award_latest_night" formatted="false">最晚的一夜</string>
+    <string name="award_fastest" formatted="false">最快读完</string>
+    <string name="award_slowest" formatted="false">最慢读完</string>
+    <string name="award_chapter" formatted="false">划线最多的章节</string>
+    <string name="unit_h" formatted="false">小时</string>
+    <string name="unit_m" formatted="false">分</string>
+    <string name="unit_d" formatted="false">天</string>
+    <string name="dur_under_minute" formatted="false">不到 1 分钟</string>
+    <string name="dur_minutes" formatted="true">%d 分钟</string>
+    <string name="dur_hours_minutes" formatted="true">%1$d 小时 %2$02d 分</string>
+    <string name="j_title" formatted="false">阅读日记</string>
+    <string name="j_period" formatted="false">阅读期间</string>
+    <string name="j_period_named" formatted="true">阅读期间：%s</string>
+    <string name="j_options" formatted="false">阅读日记选项</string>
+    <string name="all_time" formatted="false">全部</string>
+    <string name="j_loading" formatted="false">正在读取你的文石…</string>
+    <string name="j_access" formatted="false">打开 ••• → 休眠画面 → 疑难排解，检查读取权限。</string>
+    <string name="j_empty" formatted="false">还没有阅读记录。先用 NeoReader 读书，再点 ••• → 刷新。</string>
+    <string name="j_reading_time" formatted="false">阅读时间</string>
+    <string name="j_books" formatted="false">本书</string>
+    <string name="j_highlights" formatted="false">划线</string>
+    <string name="j_best_streak" formatted="false">最长连续</string>
+    <string name="j_most_read" formatted="false">最常读</string>
+    <string name="j_share_of_time" formatted="true">占阅读时间 %d%%</string>
+    <string name="j_no_leader" formatted="false">还没有明确的第一名</string>
+    <string name="j_activity" formatted="false">每月阅读</string>
+    <string name="j_pages" formatted="false">读过的页数</string>
+    <string name="j_finished_unfinished" formatted="false">读完 / 未读完</string>
+    <string name="j_per_month" formatted="false">每月平均</string>
+    <string name="j_current_streak" formatted="false">目前连续</string>
+    <string name="j_peak_hour" formatted="true">最常阅读 · %s</string>
+    <string name="j_by_hour" formatted="false">按时段</string>
+    <string name="j_by_weekday" formatted="false">按星期</string>
+    <string name="j_usual_sitting" formatted="false">平常一次</string>
+    <string name="j_past_midnight" formatted="false">读过凌晨</string>
+    <string name="j_latest_night" formatted="false">最晚的一夜</string>
+    <string name="j_what_you_read" formatted="false">读了什么</string>
+    <string name="j_genres" formatted="false">类型</string>
+    <string name="j_authors" formatted="false">作者</string>
+    <string name="j_based_genres" formatted="true">根据已知类型的 %s</string>
+    <string name="j_based_authors" formatted="true">根据已知作者的 %s</string>
+    <string name="j_awards" formatted="false">阅读小成就</string>
+    <string name="j_see_all" formatted="true">查看全部 %d 个  ▾</string>
+    <string name="j_show_fewer" formatted="false">收起  ▴</string>
+    <string name="j_all_books" formatted="false">所有书</string>
+    <string name="j_finished" formatted="false">读完</string>
+    <string name="j_unfinished" formatted="false">未读完</string>
+    <string name="j_hl_short" formatted="true">%d 划线</string>
+    <string name="j_show_more" formatted="false">显示更多  ▾</string>
+    <string name="j_close_details" formatted="false">关闭书籍详情</string>
+    <string name="j_highlights_unavailable" formatted="false">无法读取划线</string>
+    <string name="j_read_time" formatted="true">读了 %s</string>
+    <string name="updated" formatted="true">更新于 %s</string>
+    <string name="refresh" formatted="false">刷新</string>
+    <string name="wallpapers" formatted="false">休眠画面</string>
+    <string name="w_back" formatted="false">‹ 返回</string>
+    <string name="w_intro" formatted="false">把你的一句划线变成休眠画面，配上日期。App 每天会自己换一句。</string>
+    <string name="w_loading" formatted="false">正在读取你的划线…</string>
+    <string name="w_make" formatted="false">制作我的休眠画面</string>
+    <string name="w_steps_title" formatted="false">接着在文石的设置里做一次</string>
+    <string name="w_steps" formatted="false">1. 打开「桌面与屏保」（休眠画面设置）\n2. 在 Pictures › e-reader-stats 里选 e-reader-stats.png\n3. 如果文石整晚都在休眠，唤醒后再看下一次的休眠画面。</string>
+    <string name="w_unfreeze" formatted="false">要让它每天更新，请确认 App 没有被冻结：应用 › ≡ › 应用管理 › 应用冻结，关闭 e-reader-stats。</string>
+    <string name="w_daily" formatted="false">每天换一句</string>
+    <string name="w_put_down" formatted="false">显示「放下时间」（实验功能）</string>
+    <string name="w_put_down_on" formatted="false">已开启。屏幕关闭时，App 会试着加上时间。</string>
+    <string name="w_try_lock" formatted="false">试试设为锁屏</string>
+    <string name="w_remove" formatted="false">删除我的休眠画面</string>
+    <string name="w_troubleshooting" formatted="false">疑难排解</string>
+    <string name="w_no_highlights" formatted="false">还没有划线。先在 NeoReader 里划几句，再回来看看。</string>
+    <string name="w_still_reading" formatted="false">还在读取你的划线…</string>
+    <string name="w_making" formatted="false">正在制作…</string>
+    <string name="w_saved" formatted="false">已保存到 Pictures › e-reader-stats › e-reader-stats.png</string>
+    <string name="w_save_failed" formatted="false">无法保存。请打开疑难排解并截图。</string>
+    <string name="w_removed" formatted="true">已删除 %d 张图片</string>
+    <string name="w_nothing_removed" formatted="false">没有可删除的图片</string>
+    <string name="w_copied" formatted="false">已复制，可以粘贴到消息里分享。</string>
+    <string name="w_lock_set" formatted="false">已设置。按电源键看看文石有没有使用。</string>
+    <string name="w_lock_failed" formatted="false">无法设置锁屏</string>
+    <string name="w_not_made" formatted="false">还没制作</string>
+    <string name="w_last_made" formatted="true">上次制作：%s</string>
+    <string name="wp_put_down" formatted="true">%s 放下</string>
+    <string name="wp_put_down_day" formatted="true">放下 · %s</string>
+    <string name="wp_from_reading" formatted="false">来自你的阅读</string>
+    <string name="j_share_pct" formatted="true">占阅读时间 %.1f%%</string>
+    <string-array name="months_short"><item>1月</item><item>2月</item><item>3月</item><item>4月</item><item>5月</item><item>6月</item><item>7月</item><item>8月</item><item>9月</item><item>10月</item><item>11月</item><item>12月</item></string-array>
+    <string-array name="weekdays_short"><item>一</item><item>二</item><item>三</item><item>四</item><item>五</item><item>六</item><item>日</item></string-array>
+    <string-array name="reader_types"><item>晨读者</item><item>午后读者</item><item>晚间读者</item><item>夜猫子</item></string-array>
+    <bool name="period_first">true</bool>
+</resources>

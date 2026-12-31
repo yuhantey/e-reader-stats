@@ -1,0 +1,109 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="language" formatted="false">Language</string>
+    <string name="language_system" formatted="false">Follow Boox</string>
+    <string name="other" formatted="false">Other</string>
+    <string name="am" formatted="false">am</string>
+    <string name="pm" formatted="false">pm</string>
+    <string name="fmt_highlights" formatted="true">%d highlights</string>
+    <string name="fmt_last_days" formatted="true">%1$d of the last %2$d days</string>
+    <string name="fmt_finished_in" formatted="true">finished in %s</string>
+    <string name="fmt_read_over" formatted="true">read over %s</string>
+    <string name="fmt_read_until" formatted="true">read until %s</string>
+    <string name="fmt_chapter" formatted="true">%1$d highlights · %2$s</string>
+    <string name="fmt_day" formatted="true">%d day</string>
+    <string name="fmt_days" formatted="true">%d days</string>
+    <string name="fmt_weeks" formatted="true">%d weeks</string>
+    <string name="fmt_months" formatted="true">%d months</string>
+    <string name="fmt_month_year" formatted="true">%1$s %2$d</string>
+    <string name="award_most_highlights" formatted="false">Most Highlights</string>
+    <string name="award_most_read_lately" formatted="false">Most Read Lately</string>
+    <string name="award_latest_night" formatted="false">Latest Night</string>
+    <string name="award_fastest" formatted="false">Fastest Read</string>
+    <string name="award_slowest" formatted="false">Slowest Read</string>
+    <string name="award_chapter" formatted="false">Most Highlighted Chapter</string>
+    <string name="unit_h" formatted="false">h</string>
+    <string name="unit_m" formatted="false">m</string>
+    <string name="unit_d" formatted="false">d</string>
+    <string name="dur_under_minute" formatted="false">&lt;1m</string>
+    <string name="dur_minutes" formatted="true">%dm</string>
+    <string name="dur_hours_minutes" formatted="true">%1$dh %2$02dm</string>
+    <string name="j_title" formatted="false">Reading Journal</string>
+    <string name="j_period" formatted="false">Reading period</string>
+    <string name="j_period_named" formatted="true">Reading period, %s</string>
+    <string name="j_options" formatted="false">Reading journal options</string>
+    <string name="all_time" formatted="false">All time</string>
+    <string name="j_loading" formatted="false">Reading your Boox…</string>
+    <string name="j_access" formatted="false">Open ••• → Wallpapers → Troubleshooting to check access.</string>
+    <string name="j_empty" formatted="false">No reading yet. Read in NeoReader, then tap ••• → Refresh.</string>
+    <string name="j_reading_time" formatted="false">Reading time</string>
+    <string name="j_books" formatted="false">Books</string>
+    <string name="j_highlights" formatted="false">Highlights</string>
+    <string name="j_best_streak" formatted="false">Best streak</string>
+    <string name="j_most_read" formatted="false">Most read</string>
+    <string name="j_share_of_time" formatted="true">%d%% of reading time</string>
+    <string name="j_no_leader" formatted="false">No confirmed leader</string>
+    <string name="j_activity" formatted="false">Reading activity</string>
+    <string name="j_pages" formatted="false">Pages read</string>
+    <string name="j_finished_unfinished" formatted="false">Finished / unfinished</string>
+    <string name="j_per_month" formatted="false">Per month</string>
+    <string name="j_current_streak" formatted="false">Current streak</string>
+    <string name="j_peak_hour" formatted="true">Peak hour · %s</string>
+    <string name="j_by_hour" formatted="false">By hour</string>
+    <string name="j_by_weekday" formatted="false">By weekday</string>
+    <string name="j_usual_sitting" formatted="false">Usual sitting</string>
+    <string name="j_past_midnight" formatted="false">Past midnight</string>
+    <string name="j_latest_night" formatted="false">Latest night</string>
+    <string name="j_what_you_read" formatted="false">What you read</string>
+    <string name="j_genres" formatted="false">Genres</string>
+    <string name="j_authors" formatted="false">Authors</string>
+    <string name="j_based_genres" formatted="true">Based on %s with known genres</string>
+    <string name="j_based_authors" formatted="true">Based on %s with known authors</string>
+    <string name="j_awards" formatted="false">Reading awards</string>
+    <string name="j_see_all" formatted="true">See all %d  ▾</string>
+    <string name="j_show_fewer" formatted="false">Show fewer  ▴</string>
+    <string name="j_all_books" formatted="false">All books</string>
+    <string name="j_finished" formatted="false">Finished</string>
+    <string name="j_unfinished" formatted="false">Unfinished</string>
+    <string name="j_hl_short" formatted="true">%d hl</string>
+    <string name="j_show_more" formatted="false">Show more  ▾</string>
+    <string name="j_close_details" formatted="false">Close book details</string>
+    <string name="j_highlights_unavailable" formatted="false">Highlights unavailable</string>
+    <string name="j_read_time" formatted="true">%s read</string>
+    <string name="updated" formatted="true">Updated %s</string>
+    <string name="refresh" formatted="false">Refresh</string>
+    <string name="wallpapers" formatted="false">Wallpapers</string>
+    <string name="w_back" formatted="false">‹ Back</string>
+    <string name="w_intro" formatted="false">One of your highlights as your sleep screen, in Garamond with the date. The app changes it by itself every day.</string>
+    <string name="w_loading" formatted="false">Loading your highlights…</string>
+    <string name="w_make" formatted="false">Make my wallpaper</string>
+    <string name="w_steps_title" formatted="false">Then, once in Boox Settings</string>
+    <string name="w_steps" formatted="false">1. Open Desktop &amp; Screensaver (the sleep screen setting)\n2. Choose e-reader-stats.png in Pictures › e-reader-stats\n3. If your Boox slept through midnight, check the next sleep screen after waking it.</string>
+    <string name="w_unfreeze" formatted="false">To keep it updating, make sure the app isn\'t frozen: Apps › ≡ › App Management › App Freeze, then switch e-reader-stats off.</string>
+    <string name="w_daily" formatted="false">Change the quote every day</string>
+    <string name="w_put_down" formatted="false">\"Put down at…\" time (experimental)</string>
+    <string name="w_put_down_on" formatted="false">On. When the screen turns off, the app tries to add the time.</string>
+    <string name="w_try_lock" formatted="false">Try as lock screen</string>
+    <string name="w_remove" formatted="false">Remove my wallpapers</string>
+    <string name="w_troubleshooting" formatted="false">Troubleshooting</string>
+    <string name="w_no_highlights" formatted="false">No highlights yet. Highlight something in NeoReader, then come back.</string>
+    <string name="w_still_reading" formatted="false">Still reading your highlights…</string>
+    <string name="w_making" formatted="false">Making your wallpaper…</string>
+    <string name="w_saved" formatted="false">Saved as Pictures › e-reader-stats › e-reader-stats.png</string>
+    <string name="w_save_failed" formatted="false">Couldn\'t save the wallpaper. Open Troubleshooting and send a screenshot.</string>
+    <string name="w_removed" formatted="true">Removed %d pictures</string>
+    <string name="w_nothing_removed" formatted="false">Nothing to remove</string>
+    <string name="w_copied" formatted="false">Copied. Paste it into a message to share.</string>
+    <string name="w_lock_set" formatted="false">Set. Press the power button to see if Boox uses it.</string>
+    <string name="w_lock_failed" formatted="false">Couldn\'t set the lock screen</string>
+    <string name="w_not_made" formatted="false">Not made yet</string>
+    <string name="w_last_made" formatted="true">Last made %s</string>
+    <string name="wp_put_down" formatted="true">put down at %s</string>
+    <string name="wp_put_down_day" formatted="true">Put down · %s</string>
+    <string name="wp_from_reading" formatted="false">From your reading</string>
+    <string name="j_share_pct" formatted="true">%.1f%% of reading time</string>
+    <string-array name="months_short"><item>Jan</item><item>Feb</item><item>Mar</item><item>Apr</item><item>May</item><item>Jun</item><item>Jul</item><item>Aug</item><item>Sep</item><item>Oct</item><item>Nov</item><item>Dec</item></string-array>
+    <string-array name="weekdays_short"><item>Mon</item><item>Tue</item><item>Wed</item><item>Thu</item><item>Fri</item><item>Sat</item><item>Sun</item></string-array>
+    <string-array name="reader_types"><item>Morning reader</item><item>Afternoon reader</item><item>Evening reader</item><item>Night reader</item></string-array>
+    <bool name="period_first">false</bool>
+</resources>

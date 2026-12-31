@@ -23,6 +23,10 @@ class MainActivity : Activity() {
     private var updated = ""
     private var request = 0
 
+    override fun attachBaseContext(newBase: android.content.Context) {
+        super.attachBaseContext(Lang.wrap(newBase))
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         period = if (savedInstanceState == null) Calendar.getInstance().get(Calendar.YEAR)
@@ -47,7 +51,7 @@ class MainActivity : Activity() {
     private fun choosePeriod(anchor: View) {
         val choices = listOf(null) + years
         PopupMenu(this, anchor, Gravity.END).apply {
-            choices.forEachIndexed { index, year -> menu.add(0, index, index, year?.toString() ?: "All time") }
+            choices.forEachIndexed { index, year -> menu.add(0, index, index, year?.toString() ?: getString(R.string.all_time)) }
             setOnMenuItemClickListener {
                 val choice = choices[it.itemId]
                 if (choice != period) {
@@ -63,11 +67,27 @@ class MainActivity : Activity() {
     private fun options(anchor: View) {
         PopupMenu(this, anchor, Gravity.END).apply {
             if (updated.isNotBlank()) menu.add(updated).isEnabled = false
-            menu.add("Refresh").setOnMenuItemClickListener { load(refresh = true); true }
-            menu.add("Wallpapers").setOnMenuItemClickListener {
+            menu.add(getString(R.string.refresh)).setOnMenuItemClickListener { load(refresh = true); true }
+            menu.add(getString(R.string.wallpapers)).setOnMenuItemClickListener {
                 startActivity(Intent(this@MainActivity, WallpapersActivity::class.java))
                 true
             }
+            val languages = menu.addSubMenu(getString(R.string.language))
+            val current = Lang.choice(this@MainActivity)
+            Lang.Choice.values().forEach { choice ->
+                languages.add(0, choice.ordinal, choice.ordinal, Lang.label(this@MainActivity, choice)).apply {
+                    isCheckable = true
+                    isChecked = choice == current
+                    setOnMenuItemClickListener {
+                        if (choice != current) {
+                            Lang.set(this@MainActivity, choice)
+                            recreate()
+                        }
+                        true
+                    }
+                }
+            }
+            languages.setGroupCheckable(0, true, true)
             show()
         }
     }
@@ -83,7 +103,7 @@ class MainActivity : Activity() {
             val data = cached ?: BooxData.load(applicationContext)
             val now = System.currentTimeMillis()
             val available = if (cached != null) previousYears else Stats.years(data, now)
-            val st = Stats.build(data, selected?.takeIf { it in available }, now)
+            val st = Stats.build(data, selected?.takeIf { it in available }, now, Lang.words(this))
             runOnUiThread {
                 if (id != request || isFinishing || isDestroyed) return@runOnUiThread
                 snapshot = data
@@ -91,7 +111,9 @@ class MainActivity : Activity() {
                 period = st.year
                 if (refresh) {
                     updated = if (data.problems.isEmpty())
-                        "Updated " + SimpleDateFormat("d MMM, h:mm a", Locale.getDefault()).format(Date(now))
+                        getString(R.string.updated, SimpleDateFormat(
+                            android.text.format.DateFormat.getBestDateTimePattern(Locale.getDefault(), "dMMMhmma"),
+                            Locale.getDefault()).format(Date(now)))
                     else ""
                     if (Wallpapers.isDue(this)) {
                         Thread { Wallpapers.refreshIfDue(applicationContext, data) }.start()

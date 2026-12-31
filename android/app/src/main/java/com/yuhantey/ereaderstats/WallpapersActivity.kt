@@ -38,24 +38,28 @@ class WallpapersActivity : Activity() {
     private var snapshot: BooxData.Snapshot? = null
     private var previewDate: LocalDate? = null
 
+    override fun attachBaseContext(newBase: Context) {
+        super.attachBaseContext(Lang.wrap(newBase))
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val pad = dp(20)
         val page = column().apply { setPadding(pad, pad, pad, pad); setBackgroundColor(paper) }
 
         val head = row().apply { gravity = Gravity.CENTER_VERTICAL }
-        head.addView(chip("‹ Back", false) { finish() })
-        head.addView(text("Wallpapers", 26f, bold = true).apply { setPadding(dp(14), 0, 0, 0) })
+        head.addView(chip(getString(R.string.w_back), false) { finish() })
+        head.addView(text(getString(R.string.wallpapers), 26f, bold = true).apply { setPadding(dp(14), 0, 0, 0) })
         page.addView(head)
-        page.addView(text("One of your highlights as your sleep screen, in Garamond with the date. The app changes it by itself every day.", 15f, color = soft).apply {
+        page.addView(text(getString(R.string.w_intro), 15f, color = soft).apply {
             setPadding(0, dp(12), 0, dp(14))
         })
 
         previews = row().apply { gravity = Gravity.CENTER }
-        previews.addView(text("Loading your highlights…", 15f))
+        previews.addView(text(getString(R.string.w_loading), 15f))
         page.addView(previews)
 
-        page.addView(chip("Make my wallpaper", true) { make() }.apply {
+        page.addView(chip(getString(R.string.w_make), true) { make() }.apply {
             layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(56)).apply { topMargin = dp(18) }
             textSize = 18f
         })
@@ -67,14 +71,12 @@ class WallpapersActivity : Activity() {
             setPadding(dp(16), dp(14), dp(16), dp(14))
             background = GradientDrawable().apply { setStroke(dp(2), ink); setCornerRadius(dp(10).toFloat()); setColor(paper) }
         }
-        steps.addView(text("Then, once in Boox Settings", 16f, bold = true))
+        steps.addView(text(getString(R.string.w_steps_title), 16f, bold = true))
         steps.addView(text(
-            "1. Open Desktop & Screensaver (the sleep screen setting)\n" +
-                "2. Choose e-reader-stats.png in Pictures › e-reader-stats\n" +
-                "3. If your Boox slept through midnight, check the next sleep screen after waking it.", 15f
+            getString(R.string.w_steps), 15f
         ).apply { setPadding(0, dp(8), 0, 0); setLineSpacing(0f, 1.3f) })
         steps.addView(text(
-            "To keep it updating, make sure the app isn't frozen: Apps › ≡ › App Management › App Freeze, then switch e-reader-stats off.", 13f, color = soft
+            getString(R.string.w_unfreeze), 13f, color = soft
         ).apply { setPadding(0, dp(10), 0, 0) })
         page.addView(steps, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(18) })
 
@@ -85,20 +87,20 @@ class WallpapersActivity : Activity() {
             WallpaperJob.scheduleIfWanted(this)
         })
         page.addView(rule(0, thin = true))
-        page.addView(switchRow("\"Put down at…\" time (experimental)", App.isPutDownTestOn(this)) { on ->
+        page.addView(switchRow(getString(R.string.w_put_down), App.isPutDownTestOn(this)) { on ->
             App.prefs(this).edit().putBoolean("putDownTest", on).apply()
             val app = application as App
             if (on) app.startPutDownTest() else app.stopPutDownTest()
-            if (on) Toast.makeText(this, "On. When the screen turns off, the app tries to add the time.", Toast.LENGTH_LONG).show()
+            if (on) Toast.makeText(this, getString(R.string.w_put_down_on), Toast.LENGTH_LONG).show()
         })
         page.addView(rule(0, thin = true))
         val actions = row().apply { setPadding(0, dp(14), 0, 0) }
-        actions.addView(chip("Try as lock screen", false) { tryLockScreen() })
-        actions.addView(chip("Remove my wallpapers", false) { removeAll() }.apply { (layoutParams as LinearLayout.LayoutParams).leftMargin = dp(8) })
+        actions.addView(chip(getString(R.string.w_try_lock), false) { tryLockScreen() })
+        actions.addView(chip(getString(R.string.w_remove), false) { removeAll() }.apply { (layoutParams as LinearLayout.LayoutParams).leftMargin = dp(8) })
         page.addView(actions)
 
         // Troubleshooting.
-        page.addView(text("Troubleshooting", 15f).apply {
+        page.addView(text(getString(R.string.w_troubleshooting), 15f).apply {
             paintFlags = paintFlags or android.graphics.Paint.UNDERLINE_TEXT_FLAG
             setPadding(0, dp(24), 0, dp(8))
             minHeight = dp(44)
@@ -150,7 +152,7 @@ class WallpapersActivity : Activity() {
                 snapshot = s
                 previews.removeAllViews()
                 if (shots.isEmpty()) {
-                    previews.addView(text("No highlights yet. Highlight something in NeoReader, then come back.", 15f))
+                    previews.addView(text(getString(R.string.w_no_highlights), 15f))
                 } else {
                     shots.forEachIndexed { i, b -> previews.addView(preview(b), LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
                         if (i == 1) leftMargin = dp(14)
@@ -161,13 +163,13 @@ class WallpapersActivity : Activity() {
     }
 
     private fun make() {
-        val s = snapshot ?: run { Toast.makeText(this, "Still reading your highlights…", Toast.LENGTH_SHORT).show(); return }
-        status.text = "Making your wallpaper…"
+        val s = snapshot ?: run { Toast.makeText(this, getString(R.string.w_still_reading), Toast.LENGTH_SHORT).show(); return }
+        status.text = getString(R.string.w_making)
         Thread {
             val ok = Wallpapers.refresh(this, s)
             if (ok) WallpaperJob.scheduleIfWanted(this)
             runOnUiThread {
-                status.text = if (ok) "Saved as Pictures › e-reader-stats › e-reader-stats.png" else "Couldn't save the wallpaper. Open Troubleshooting and send a screenshot."
+                status.text = if (ok) getString(R.string.w_saved) else getString(R.string.w_save_failed)
             }
         }.start()
     }
@@ -177,7 +179,7 @@ class WallpapersActivity : Activity() {
         App.prefs(this).edit().remove(MADE).remove(Wallpapers.PRINTED_DATE).remove(Wallpapers.LAST_QUOTE).apply()
         WallpaperJob.scheduleIfWanted(this)
         status.text = lastMadeText()
-        Toast.makeText(this, if (n > 0) "Removed $n picture${if (n == 1) "" else "s"}" else "Nothing to remove", Toast.LENGTH_SHORT).show()
+        Toast.makeText(this, if (n > 0) getString(R.string.w_removed, n) else getString(R.string.w_nothing_removed), Toast.LENGTH_SHORT).show()
     }
 
     private fun showComparison() {
@@ -188,7 +190,7 @@ class WallpapersActivity : Activity() {
                 report.text = text
                 val clipboard = getSystemService(CLIPBOARD_SERVICE) as ClipboardManager
                 clipboard.setPrimaryClip(ClipData.newPlainText("e-reader-stats sleep-screen check", text))
-                Toast.makeText(this, "Copied. Paste it into a message to share.", Toast.LENGTH_SHORT).show()
+                Toast.makeText(this, getString(R.string.w_copied), Toast.LENGTH_SHORT).show()
             }
         }.start()
     }
@@ -199,7 +201,7 @@ class WallpapersActivity : Activity() {
             val q = Wallpapers.pickQuotes(s, 1).firstOrNull()
             val ok = q != null && Wallpapers.setAsLockScreen(this, Wallpapers.render(this, q, Wallpapers.Style.CLOCK_FIRST))
             runOnUiThread {
-                Toast.makeText(this, if (ok) "Set. Press the power button to see if Boox uses it." else "Couldn't set the lock screen", Toast.LENGTH_LONG).show()
+                Toast.makeText(this, if (ok) getString(R.string.w_lock_set) else getString(R.string.w_lock_failed), Toast.LENGTH_LONG).show()
             }
         }.start()
     }
@@ -237,7 +239,7 @@ class WallpapersActivity : Activity() {
                 report.text = text
                 val clipboard = getSystemService(CLIPBOARD_SERVICE) as ClipboardManager
                 clipboard.setPrimaryClip(ClipData.newPlainText("e-reader-stats troubleshooting", text))
-                Toast.makeText(this, "Copied. Paste it into a message to share.", Toast.LENGTH_SHORT).show()
+                Toast.makeText(this, getString(R.string.w_copied), Toast.LENGTH_SHORT).show()
             }
         }.start()
     }
@@ -253,7 +255,8 @@ class WallpapersActivity : Activity() {
 
     private fun lastMadeText(): String {
         val t = App.prefs(this).getLong(MADE, 0L)
-        return if (t == 0L) "Not made yet" else "Last made " + SimpleDateFormat("d MMM, h:mm a", Locale.getDefault()).format(Date(t))
+        return if (t == 0L) getString(R.string.w_not_made) else getString(R.string.w_last_made,
+            SimpleDateFormat(android.text.format.DateFormat.getBestDateTimePattern(Locale.getDefault(), "dMMMhmma"), Locale.getDefault()).format(Date(t)))
     }
 
     // ---------------------------------------------------------------- building blocks

@@ -4,7 +4,7 @@ import java.util.Calendar
 import kotlin.math.max
 
 /** Everything the dashboard shows for one period: all time (year = null) or one calendar year. */
-class Stats private constructor(val year: Int?) {
+class Stats private constructor(val year: Int?, val words: Words) {
 
     class BookLine(
         val book: BooxData.Book, val hours: Double, val highlights: Int?,
@@ -50,15 +50,14 @@ class Stats private constructor(val year: Int?) {
 
     companion object {
         val WEEKDAYS = arrayOf("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")
-        private val MONTHS = arrayOf("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
         private const val DAY = 86_400_000L
 
         fun years(s: BooxData.Snapshot, now: Long = System.currentTimeMillis()): List<Int> =
             (s.events.asSequence().map { it.time } + s.highlights.asSequence().map { it.time })
                 .filter { it in 1..now }.map { cal(it).get(Calendar.YEAR) }.distinct().sortedDescending().toList()
 
-        fun build(s: BooxData.Snapshot, year: Int?, now: Long = System.currentTimeMillis()): Stats {
-            val st = Stats(year)
+        fun build(s: BooxData.Snapshot, year: Int?, now: Long = System.currentTimeMillis(), words: Words = Words.EN): Stats {
+            val st = Stats(year, words)
             st.compute(s, now)
             return st
         }
@@ -71,29 +70,14 @@ class Stats private constructor(val year: Int?) {
             return (c.timeInMillis + c.get(Calendar.ZONE_OFFSET) + c.get(Calendar.DST_OFFSET)) / DAY
         }
 
-        fun clock(t: Long): String {
+        fun clock(t: Long, w: Words = Words.EN): String {
             val c = cal(t)
-            val h = c.get(Calendar.HOUR_OF_DAY)
-            val m = c.get(Calendar.MINUTE)
-            val h12 = if (h % 12 == 0) 12 else h % 12
-            return "%d:%02d %s".format(h12, m, if (h < 12) "am" else "pm")
+            return w.clock(c.get(Calendar.HOUR_OF_DAY), c.get(Calendar.MINUTE))
         }
 
-        fun hourLabel(h: Int): String = when {
-            h == 0 -> "12 am"
-            h < 12 -> "$h am"
-            h == 12 -> "12 pm"
-            else -> "${h - 12} pm"
-        }
+        fun hourLabel(h: Int, w: Words = Words.EN): String = w.hour(h)
 
-        fun duration(daysOrMs: Long): String {
-            val days = max(1L, daysOrMs)
-            return when {
-                days < 14 -> "$days day" + if (days == 1L) "" else "s"
-                days < 60 -> "${days / 7} weeks"
-                else -> "${days / 30} months"
-            }
-        }
+        fun duration(daysOrMs: Long, w: Words = Words.EN): String = w.span(max(1L, daysOrMs))
     }
 
     private fun inPeriod(t: Long) = year == null || cal(t).get(Calendar.YEAR) == year
@@ -224,13 +208,13 @@ class Stats private constructor(val year: Int?) {
             val afternoon = (12..16).sumOf { minutesByHour[it] }
             val evening = (17..21).sumOf { minutesByHour[it] }
             val night = (listOf(22, 23) + (0..4)).sumOf { minutesByHour[it] }
-            readerType = listOf("Morning reader" to morning, "Afternoon reader" to afternoon, "Evening reader" to evening, "Night reader" to night)
+            readerType = words.readerTypes.zip(listOf(morning, afternoon, evening, night))
                 .maxByOrNull { it.second }!!.first
         }
         nightsPastMidnight = nights.size
         latestEvent?.let { e ->
-            latestNight = clock(e.time)
-            if (!nightTie) s.books[e.bookKey]?.let { b -> awards += Award("Latest Night", b.title, "read until ${clock(e.time)}", b.key) }
+            latestNight = clock(e.time, words)
+            if (!nightTie) s.books[e.bookKey]?.let { b -> awards += Award("Latest Night", b.title, words.readUntil(clock(e.time, words)), b.key) }
         }
 
         // usual sitting: events closer than 10 minutes belong to one sitting
@@ -255,7 +239,7 @@ class Stats private constructor(val year: Int?) {
             }
             val sorted = totals.entries.sortedByDescending { it.value }
             val result = sorted.take(4).map { Share(it.key, it.value) }.toMutableList()
-            if (sorted.size > 4) result += Share("Other", sorted.drop(4).sumOf { it.value })
+            if (sorted.size > 4) result += Share(words.other, sorted.drop(4).sumOf { it.value })
             return result
         }
         genres = breakdown { it.tags.firstOrNull() }
@@ -265,7 +249,7 @@ class Stats private constructor(val year: Int?) {
         val unassignedMarks = hls.count { it.bookKey == null }.toLong()
         leader(hlByBook.mapValues { it.value.toLong() }, unassignedMarks)?.let { key ->
             val book = s.books[key] ?: return@let
-            awards.add(0, Award("Most Highlights", book.title, "${hlByBook[key]} highlights", book.key))
+            awards.add(0, Award("Most Highlights", book.title, words.highlights(hlByBook[key] ?: 0), book.key))
         }
         if (year == null || year == currentYear) {
             // Seven local dates, including today. A rolling 168 hours can span eight dates.
@@ -277,7 +261,7 @@ class Stats private constructor(val year: Int?) {
                 val key = leader(totals.filterKeys { it != null }, totals[null] ?: 0L) ?: continue
                 if ((totals[key] ?: 0L) < 15 * 60_000L) continue
                 val daysRead = recent.filter { it.bookKey == key }.map { dayIndex(it.time) }.distinct().size
-                s.books[key]?.let { awards += Award("Most Read Lately", it.title, "$daysRead of the last $window days", it.key) }
+                s.books[key]?.let { awards += Award("Most Read Lately", it.title, words.lastDays(daysRead, window), it.key) }
                 break
             }
         }
@@ -296,10 +280,10 @@ class Stats private constructor(val year: Int?) {
             line.book to (dayIndex(end) - dayIndex(start) + 1)
         }
         spans.uniqueMax { -it.second }?.let { (book, daysRead) ->
-            awards += Award("Fastest Read", book.title, "finished in ${duration(daysRead)}", book.key)
+            awards += Award("Fastest Read", book.title, words.finishedIn(duration(daysRead, words)), book.key)
         }
         spans.filter { it.second > 7 }.uniqueMax { it.second }?.let { (book, daysRead) ->
-            awards += Award("Slowest Read", book.title, "read over ${duration(daysRead)}", book.key)
+            awards += Award("Slowest Read", book.title, words.readOver(duration(daysRead, words)), book.key)
         }
         val chapters = hls.filter { it.chapter.isNotBlank() && it.bookKey in s.books }
             .groupingBy { it.bookKey to it.chapter }.eachCount().mapValues { it.value.toLong() }
@@ -307,7 +291,7 @@ class Stats private constructor(val year: Int?) {
             val count = chapters.getValue(entry)
             val book = s.books[entry.first] ?: return@let
             if (count >= 2) {
-                awards += Award("Most Highlighted Chapter", entry.second.take(40), "$count highlights · ${book.title}", book.key)
+                awards += Award("Most Highlighted Chapter", entry.second.take(40), words.chapter(count.toInt(), book.title), book.key)
             }
         }
 
@@ -319,8 +303,8 @@ class Stats private constructor(val year: Int?) {
             chartHours = DoubleArray(count)
             timed.forEach { chartHours[month(it.time) - start] += it.durationMs / 3_600_000.0 }
             chartLabels = List(count) {
-                val name = MONTHS[(start + it) % 12]
-                if (year == null) "$name ${(start + it) / 12}" else name
+                val name = words.months[(start + it) % 12]
+                if (year == null) words.monthYear(name, (start + it) / 12) else name
             }
         }
     }

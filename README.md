@@ -32,6 +32,7 @@
 | **Your awards** | Most Highlights, Latest Night, Most Read Lately, Fastest Read, Slowest Read, Most Highlighted Chapter. |
 | **All books** | Expand the list of identified books and tap a title to see its details. |
 | **Highlight wallpapers** | Tap **••• → Wallpapers** to turn one of your highlights into a sleep screen in EB Garamond, with the date. Choose it once in Boox Settings, and the app changes the quote by itself every day. |
+| **Your language** | English, 繁體中文 or 简体中文. It follows your Boox by default; change it in **••• → Language**. Book titles and highlights stay as you read them. |
 
 Everything is drawn in pure black and white, so it stays sharp on e-ink.
 

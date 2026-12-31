@@ -67,8 +67,15 @@ object Wallpapers {
     }
 
     /** Draws one picture at the device's portrait screen size. */
-    fun render(context: Context, q: Quote, style: Style, now: Date = Date(), putDownAt: Date? = null): Bitmap {
+    fun render(base: Context, q: Quote, style: Style, now: Date = Date(), putDownAt: Date? = null): Bitmap {
+        // Draw in the reader's chosen language, even from the background job.
+        val context = Lang.wrap(base)
         fonts(context)
+        labels = Labels(
+            putDownAt = context.getString(R.string.wp_put_down),
+            putDownDay = context.getString(R.string.wp_put_down_day),
+            fromReading = context.getString(R.string.wp_from_reading)
+        )
         val dm = context.resources.displayMetrics
         val w = minOf(dm.widthPixels, dm.heightPixels).coerceAtLeast(600)
         val h = maxOf(dm.widthPixels, dm.heightPixels).coerceAtLeast(800)
@@ -82,6 +89,17 @@ object Wallpapers {
         return bmp
     }
 
+    /** Words drawn on the picture, in the reader's language. */
+    private class Labels(val putDownAt: String = "put down at %s", val putDownDay: String = "Put down · %s",
+                         val fromReading: String = "From your reading")
+    private var labels = Labels()
+
+    /** A date or time in the style of the current language, e.g. "3 Dec" or "12月3日". */
+    private fun format(skeleton: String, d: Date): String {
+        val locale = Locale.getDefault()
+        return SimpleDateFormat(android.text.format.DateFormat.getBestDateTimePattern(locale, skeleton), locale).format(d)
+    }
+
     // ---------------------------------------------------------------- layout 1
 
     private fun clockFirst(c: Canvas, W: Float, H: Float, q: Quote, now: Date, putDownAt: Date?) {
@@ -90,14 +108,16 @@ object Wallpapers {
         var y = H * 0.09f
 
         // Big line: the time the Boox was put down, or else the date.
-        val bigText = if (putDownAt != null) clock(putDownAt) else SimpleDateFormat("d MMM", Locale.getDefault()).format(now)
+        val bigText = if (putDownAt != null) clock(putDownAt) else format("dMMM", now)
         val big = paint(regular, W * 0.25f)
+        // Chinese dates are wider: shrink until the line fits between the margins.
+        while (big.measureText(bigText) > W - 2 * m && big.textSize > W * 0.08f) big.textSize *= 0.93f
         y += -big.fontMetrics.ascent * 0.9f
         c.drawText(bigText, m, y, big)
 
         // Small italic line under it.
-        val smallText = if (putDownAt != null) "Put down · " + longDate(now)
-        else SimpleDateFormat("EEEE", Locale.getDefault()).format(now)
+        val smallText = if (putDownAt != null) labels.putDownDay.format(longDate(now))
+        else format("EEEE", now)
         val small = paint(italic, W * 0.056f)
         y += W * 0.075f
         c.drawText(smallText, m, y, small)
@@ -135,9 +155,10 @@ object Wallpapers {
         val dots = paint(regular, W * 0.05f).apply { letterSpacing = 0.5f; textAlign = Paint.Align.CENTER }
         val book = paint(regular, W * 0.032f).apply { letterSpacing = 0.16f; textAlign = Paint.Align.CENTER }
 
-        val dayText = SimpleDateFormat("EEEE", Locale.getDefault()).format(now).uppercase(Locale.getDefault())
-        val dateText = SimpleDateFormat("d MMMM", Locale.getDefault()).format(now)
-        val subText = putDownAt?.let { "put down at " + clock(it) }
+        val dayText = format("EEEE", now).uppercase(Locale.getDefault())
+        val dateText = format("dMMMM", now)
+        while (date.measureText(dateText) > W * 0.8f && date.textSize > W * 0.05f) date.textSize *= 0.93f
+        val subText = putDownAt?.let { labels.putDownAt.format(clock(it)) }
 
         val quote = fitText(q.text, italic, textWidth, W * 0.058f, W * 0.036f, H * 0.38f, 1.3f, Layout.Alignment.ALIGN_CENTER)
 
@@ -298,10 +319,10 @@ object Wallpapers {
     }
 
     private fun bookLine(q: Quote, short: Boolean = false): String =
-        if (short) q.book.ifBlank { q.author }.ifBlank { "From your reading" }
-        else listOf(q.book, q.author).filter { it.isNotBlank() }.joinToString(" · ").ifBlank { "From your reading" }
+        if (short) q.book.ifBlank { q.author }.ifBlank { labels.fromReading }
+        else listOf(q.book, q.author).filter { it.isNotBlank() }.joinToString(" · ").ifBlank { labels.fromReading }
 
-    private fun longDate(d: Date) = SimpleDateFormat("EEEE, d MMMM", Locale.getDefault()).format(d)
+    private fun longDate(d: Date) = format("EEEEdMMMM", d)
 
-    fun clock(d: Date): String = SimpleDateFormat("h:mm a", Locale.getDefault()).format(d).lowercase(Locale.getDefault())
+    fun clock(d: Date): String = format("hmma", d).lowercase(Locale.getDefault())
 }
