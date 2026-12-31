@@ -134,7 +134,17 @@ class JournalPage(
             group.addView(art(R.drawable.award_boat), centered(pct(14.0), pct(14.0)))
             group.addView(label(t(R.string.j_no_leader), heading, regular).apply {
                 gravity = Gravity.CENTER
-                setPadding(0, pct(1.0), 0, pct(4.5))
+                setPadding(0, pct(1.0), 0, pct(1.5))
+            })
+            // Say why, so the reader knows what would change it.
+            val why = when {
+                st.bookLines.isEmpty() -> t(R.string.j_no_leader_no_books)
+                st.unassignedHours > 0 -> t(R.string.j_no_leader_unknown, duration(st.unassignedHours))
+                else -> t(R.string.j_no_leader_tie)
+            }
+            group.addView(label(why, small).apply {
+                gravity = Gravity.CENTER
+                setPadding(pct(4.0), 0, pct(4.0), pct(4.5))
             })
             return
         }

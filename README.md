@@ -74,7 +74,7 @@ NeoReader, the app Boox uses to open your books, keeps three lists as you read. 
 | **Reading log** | Every page you read, when, and for how long |
 | **Highlights** | What you marked, with chapter and date |
 
-Hours and highlights include activity even when its book cannot be identified. The book count, list and rankings only include books with reliable identifiers and consistent titles. A library book and a reading-log book are matched by ID, or by title and author when that is the only possible match on both sides; two books with the same title stay apart. This can make the book count lower than on the Boox. The app never guesses a book from the wording of a highlight. A wallpaper without a confirmed source has no book attribution.
+Hours and highlights include activity even when its book cannot be identified. The book count, list and rankings only include books with a reliable ID. One ID is one file, even if Boox logs it under its file name and its real title. A library book and a reading-log book are matched by ID, by a document ID they share, or by title and author when that is the only possible match on both sides; two books with the same title stay apart. If a book still has no clear leader, the app says how much reading time it couldn't tie to a book. This can make the book count lower than on the Boox. The app never guesses a book from the wording of a highlight. A wallpaper without a confirmed source has no book attribution.
 
 The year filter uses the reader's local calendar. Speed awards use the first recorded reading session and an explicit finish event, even across years. A dash means a count is unavailable or the completion status is uncertain.
 

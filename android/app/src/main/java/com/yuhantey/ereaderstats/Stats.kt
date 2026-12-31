@@ -23,6 +23,8 @@ class Stats private constructor(val year: Int?, val words: Words) {
     var notFinished = 0; private set
 
     val featured = ArrayList<BookLine>()
+    /** Reading time in this period that couldn't be tied to a book. */
+    var unassignedHours = 0.0; private set
     val mostRead get() = featured.firstOrNull()
     val mostReadQuote get() = mostRead?.quote
 
@@ -170,6 +172,7 @@ class Stats private constructor(val year: Int?, val words: Words) {
 
         // Never promote a runner-up if the actual leader has no reliable identity.
         val unassignedMs = timed.filter { it.bookKey == null }.sumOf { it.durationMs }
+        unassignedHours = unassignedMs / 3_600_000.0
         // Each displayed place must be certain, even if every unknown minute
         // belonged to the next book. Stop at a tie instead of breaking it by title.
         for ((index, line) in bookLines.take(3).withIndex()) {

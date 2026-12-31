@@ -127,18 +127,38 @@ class StatisticsTest {
         assertEquals("a", s.highlights.single().bookKey)
     }
 
-    @Test fun conflictingBookEvidenceHidesTheBookAcrossSections() {
-        for (conflict in listOf(orchard + ("title" to "Other"), orchard + ("author" to "Other"))) {
-            val s = read(listOf(orchard, conflict, harbour), listOf(mark("a") + ("chapter" to "One"),
+    @Test fun varyingTextUnderOneIdIsStillOneBook() {
+        // Same ID means same file. Boox can log a file under its file name and its real title.
+        for (variant in listOf(orchard + mapOf("title" to "Orchard (Z-Library).pdf", "durationTime" to "60000"),
+                               orchard + mapOf("author" to "Other", "durationTime" to "60000"))) {
+            val s = read(listOf(orchard, variant, harbour), listOf(mark("a") + ("chapter" to "One"),
                 mark("a", "A second note") + ("chapter" to "One")))
             val stats = s.stats()
-            assertEquals(listOf("Harbour"), stats.bookLines.map { it.book.title })
-            assertNull(stats.mostRead)
-            assertTrue(stats.awards.isEmpty())
-            assertEquals(listOf("B. Lee"), stats.shares.map { it.label })
-            assertTrue(Wallpapers.pickQuotes(s, 2).all { it.author.isEmpty() && it.book.isEmpty() })
+            assertEquals(listOf("Orchard", "Harbour"), stats.bookLines.map { it.book.title })
+            assertEquals("A. Lin", stats.bookLines.first().book.author)
+            assertEquals("Orchard", stats.mostRead?.book?.title)
+            assertTrue(s.events.none { it.bookKey == null })
             assertEquals(2, stats.highlights)
+            assertTrue(s.highlights.all { it.bookKey == "a" })
         }
+    }
+
+    @Test fun libraryAndLogLinkThroughOneSharedDocumentId() {
+        // This Boox gives the library and the log different IDs, but the same document ID.
+        val library = lib("lib-1", "Cracking the Coding Interview", "Gayle Laakmann McDowell", true) + ("docId" to "d1")
+        val logged = log("md5-1", "Cracking the Coding Interview (Z-Library).pdf", 90) + ("docId" to "d1")
+        val s = read(listOf(logged, harbour), listOf(mark("md5-1")), listOf(library))
+        val st = s.stats()
+        assertEquals("Cracking the Coding Interview", st.mostRead?.book?.title)
+        assertEquals(true, st.mostRead?.finishedHere)
+        assertEquals(2, st.booksRead)
+        assertTrue(s.events.none { it.bookKey == null })
+        assertNotNull(s.highlights.single().bookKey)
+    }
+
+    @Test fun unreadableAuthorsAreIgnored() {
+        val st = read(listOf(log("a", "Orchard") + ("author" to "\uFFFD"))).stats()
+        assertEquals("", st.bookLines.single().book.author)
     }
 
     @Test fun missingIdentityCannotInventBookOrWinAwards() {
@@ -293,15 +313,13 @@ class StatisticsTest {
         assertNull(stats.award("Most Highlights"))
     }
 
-    @Test fun competingBookWithConflictingMetadataIsUnassignedTime() {
-        val s = read(listOf(orchard, log("b", "Harbour", 100),
-            log("c", "First title", 15), log("c", "Second title", 15)))
+    @Test fun unknownTimeExplainsWhyThereIsNoLeader() {
+        val s = read(listOf(orchard, log("b", "Harbour", 100), orchard - "md5" + ("durationTime" to (30 * 60_000L).toString())))
         val stats = s.stats()
         assertEquals(2, stats.booksRead)
-        assertEquals(250.0 / 60, stats.hours, 0.00001)
         assertNull(stats.mostRead)
-        assertNull(stats.award("Most Read Lately"))
-        assertEquals(2, s.events.count { it.bookKey == null })
+        assertEquals(0.5, stats.unassignedHours, 0.00001)
+        assertEquals(mapOf("no ID" to 30 * 60_000L), s.unmatchedMs)
     }
 
     @Test fun inclusiveCalendarDaysAcrossMidnightAndConfirmedChapters() {

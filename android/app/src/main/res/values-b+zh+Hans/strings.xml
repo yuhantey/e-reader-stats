@@ -51,7 +51,7 @@
     <string name="j_peak_hour" formatted="true">最常阅读 · %s</string>
     <string name="j_by_hour" formatted="false">按时段</string>
     <string name="j_by_weekday" formatted="false">按星期</string>
-    <string name="j_usual_sitting" formatted="false">平常一次</string>
+    <string name="j_usual_sitting" formatted="false">一次通常读</string>
     <string name="j_past_midnight" formatted="false">读过凌晨</string>
     <string name="j_latest_night" formatted="false">最晚的一夜</string>
     <string name="j_what_you_read" formatted="false">读了什么</string>
@@ -102,6 +102,11 @@
     <string name="wp_put_down_day" formatted="true">放下 · %s</string>
     <string name="wp_from_reading" formatted="false">来自你的阅读</string>
     <string name="j_share_pct" formatted="true">占阅读时间 %.1f%%</string>
+    <string name="chart_midnight" formatted="false">0 点</string>
+    <string name="chart_noon" formatted="false">中午</string>
+    <string name="j_no_leader_no_books" formatted="false">这段时间的阅读还认不出是哪本书。原因可以在 ••• → 休眠画面 → 疑难排解 查看。</string>
+    <string name="j_no_leader_unknown" formatted="true">有 %s 的阅读认不出是哪本书。第一名要比第二名多读超过这段时间，才算明确。</string>
+    <string name="j_no_leader_tie" formatted="false">前几名的阅读时间一样。</string>
     <string-array name="months_short"><item>1月</item><item>2月</item><item>3月</item><item>4月</item><item>5月</item><item>6月</item><item>7月</item><item>8月</item><item>9月</item><item>10月</item><item>11月</item><item>12月</item></string-array>
     <string-array name="weekdays_short"><item>一</item><item>二</item><item>三</item><item>四</item><item>五</item><item>六</item><item>日</item></string-array>
     <string-array name="reader_types"><item>晨读者</item><item>午后读者</item><item>晚间读者</item><item>夜猫子</item></string-array>

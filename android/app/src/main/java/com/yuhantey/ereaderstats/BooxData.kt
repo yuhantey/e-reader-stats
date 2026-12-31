@@ -35,7 +35,9 @@ object BooxData {
         val highlights: List<Highlight>,
         val problems: List<String>,
         val highlightsAvailable: Boolean = true,
-        val readingAvailable: Boolean = true
+        val readingAvailable: Boolean = true,
+        /** Reading time that couldn't be tied to a book, by reason. */
+        val unmatchedMs: Map<String, Long> = emptyMap()
     )
 
     // Keep the reader injectable so that tests exercise the same joins as the device.
@@ -114,6 +116,7 @@ object BooxData {
         library.orEmpty().forEach { ids.addLibrary(it.hash, it.digest) }
         library.orEmpty().forEach { ids.link(it.digest ?: it.hash, it.doc) }
         logs.orEmpty().forEach { ids.link(it.hash, it.doc) }
+        ids.adoptLogAliases()
 
         val candidates = mutableMapOf<String, Evidence>()
         fun evidence(key: String) = candidates.getOrPut(key) { Evidence() }
@@ -130,7 +133,7 @@ object BooxData {
             val key = ids.resolve(row.hash, row.doc) ?: return@forEach
             val e = evidence(key)
             e.fromLog = true
-            e.describe(row.title, row.author)
+            e.describe(row.title, row.author, weight = row.ms)
             if (row.type == 6) e.finishes.add(row.time)
         }
         val merged = joinByTitle(candidates)
@@ -139,8 +142,18 @@ object BooxData {
 
         // A conflicting title or author invalidates the key even on earlier rows.
         fun confirmed(hash: String?, doc: String?) = ids.resolve(hash, doc)?.let { merged[it] ?: it }?.takeIf { it in books }
+        val unmatched = linkedMapOf("no ID" to 0L, "ID shared by several books" to 0L, "no usable title" to 0L)
         val events = logs.orEmpty().map { row ->
-            Event(row.type, row.time, confirmed(row.hash, row.doc), row.ms)
+            val key = confirmed(row.hash, row.doc)
+            if (key == null) {
+                val reason = when {
+                    row.hash == null && row.doc == null -> "no ID"
+                    ids.resolve(row.hash, row.doc) == null -> "ID shared by several books"
+                    else -> "no usable title"
+                }
+                unmatched[reason] = unmatched.getValue(reason) + row.ms
+            }
+            Event(row.type, row.time, key, row.ms)
         }
         val highlights = rows(Source.MARKS) { r ->
             if (r.text("status") == "1") return@rows null
@@ -151,7 +164,8 @@ object BooxData {
             Highlight(quote, r.text("chapter").orEmpty(), r.text("pageNumber")?.toIntOrNull() ?: 0, time, key)
         }
         return Snapshot(books, events, highlights.orEmpty(), problems,
-            highlightsAvailable = highlights != null, readingAvailable = logs != null)
+            highlightsAvailable = highlights != null, readingAvailable = logs != null,
+            unmatchedMs = unmatched.filterValues { it > 0 })
     }
 
     /** Resolve aliases after seeing every live row. A reused document ID has no single owner. */
@@ -171,6 +185,28 @@ object BooxData {
             if (hash != null) {
                 val aliases = hashes[hash]
                 if (aliases == null) owners.add(hash) else owners.addAll(aliases)
+            }
+        }
+
+        /**
+         * When one document ID links exactly one library book and one log file the library
+         * doesn't know, they are the same book under two IDs. Boox does this on some devices.
+         */
+        fun adoptLogAliases() {
+            val library = hashes.values.flatten().toSet()
+            val partners = mutableMapOf<String, MutableSet<String>>()
+            docs.values.forEach { owners ->
+                val lib = owners.filter { it in library }
+                val other = owners.filter { it !in library }
+                if (lib.size == 1 && other.size == 1) partners.getOrPut(other.single()) { mutableSetOf() }.add(lib.single())
+            }
+            // A log file paired with two library books stays ambiguous.
+            val aliases = partners.filterValues { it.size == 1 }.mapValues { it.value.single() }
+            if (aliases.isEmpty()) return
+            aliases.forEach { (log, lib) -> hashes[log] = mutableSetOf(lib) }
+            docs.values.forEach { owners ->
+                val mapped = owners.map { aliases[it] ?: it }.toSet()
+                owners.clear(); owners.addAll(mapped)
             }
         }
 
@@ -228,8 +264,10 @@ object BooxData {
     private class Evidence {
         // Original spellings by their normal form; the library's spelling wins for display.
         private val titles = mutableMapOf<String, MutableSet<String>>()
+        private val titleWeight = mutableMapOf<String, Long>()
         private val libraryTitles = mutableMapOf<String, String>()
         private val authors = mutableMapOf<String, MutableSet<String>>()
+        private val authorWeight = mutableMapOf<String, Long>()
         val statuses = mutableSetOf<String>()
         val finishes = mutableSetOf<Long>()
         val tags = mutableSetOf<List<String>>()
@@ -237,19 +275,28 @@ object BooxData {
         var fromLibrary = false
         var fromLog = false
 
-        fun describe(title: String?, author: String?, library: Boolean = false) {
+        /** [weight] is reading time, so the spelling used most wins; library rows outweigh any log. */
+        fun describe(title: String?, author: String?, library: Boolean = false, weight: Long = 1) {
+            val w = if (library) Long.MAX_VALUE / 4 else weight.coerceAtLeast(1)
             title?.let {
                 val n = normalTitle(it)
+                if (n.isEmpty() || n in PLACEHOLDERS) return@let
                 titles.getOrPut(n) { mutableSetOf() }.add(it)
+                titleWeight[n] = (titleWeight[n] ?: 0L) + w
                 if (library) libraryTitles.putIfAbsent(n, it)
             }
-            author?.let { a -> normalAuthor(a).takeIf { it.isNotEmpty() }?.let { authors.getOrPut(it) { mutableSetOf() }.add(a) } }
+            author?.let { a -> normalAuthor(a).takeIf { it.any(Char::isLetterOrDigit) }?.let {
+                authors.getOrPut(it) { mutableSetOf() }.add(a.trim())
+                authorWeight[it] = (authorWeight[it] ?: 0L) + w
+            } }
         }
 
         fun absorb(other: Evidence) {
             other.titles.forEach { (n, set) -> titles.getOrPut(n) { mutableSetOf() }.addAll(set) }
+            other.titleWeight.forEach { (n, w) -> titleWeight[n] = (titleWeight[n] ?: 0L) + w }
             other.libraryTitles.forEach { (n, t) -> libraryTitles.putIfAbsent(n, t) }
             other.authors.forEach { (n, set) -> authors.getOrPut(n) { mutableSetOf() }.addAll(set) }
+            other.authorWeight.forEach { (n, w) -> authorWeight[n] = (authorWeight[n] ?: 0L) + w }
             statuses.addAll(other.statuses)
             finishes.addAll(other.finishes)
             tags.addAll(other.tags)
@@ -261,17 +308,19 @@ object BooxData {
         fun normalTitle(): String? = titles.keys.singleOrNull()
         fun normalAuthor(): String? = authors.keys.singleOrNull()
 
-        fun valid(): Boolean {
-            val n = titles.keys.singleOrNull() ?: return false
-            return authors.size <= 1 && n !in setOf("untitled book", "untitled", "unknown", "null")
-        }
+        /** One stable ID is one file, so a book only needs a real title; the text may vary. */
+        fun valid(): Boolean = titles.isNotEmpty()
+
+        // Never pick by cursor order: most weight, then the shortest, then A–Z.
+        private fun <T> pick(weights: Map<String, Long>, of: (String) -> T): T? = weights.entries
+            .sortedWith(compareByDescending<Map.Entry<String, Long>> { it.value }.thenBy { it.key.length }.thenBy { it.key })
+            .firstOrNull()?.let { of(it.key) }
 
         fun book(key: String): Book? {
             if (!valid()) return null
-            // Never pick a spelling by cursor order: the library's first, else the shortest, then A–Z.
-            val n = titles.keys.single()
+            val n = pick(titleWeight) { it }!!
             val title = libraryTitles[n] ?: titles.getValue(n).sortedWith(compareBy({ it.length }, { it })).first()
-            val author = authors.values.singleOrNull()?.sortedWith(compareBy({ it.length }, { it }))?.last().orEmpty()
+            val author = pick(authorWeight) { a -> authors.getValue(a).sortedWith(compareBy({ it.length }, { it })).last() }.orEmpty()
             val status = statuses.singleOrNull()
             val finished = finishes.isNotEmpty() || status == "2"
             return Book(key, title, author, finished,
@@ -279,6 +328,8 @@ object BooxData {
                 finished || status == "0" || status == "1")
         }
     }
+
+    private val PLACEHOLDERS = setOf("untitled book", "untitled", "unknown", "null")
 
     /** NeoReader stores some times in seconds and some in milliseconds. */
     fun millis(v: Long): Long = if (v in 1 until 100_000_000_000L) v * 1000 else v

@@ -221,6 +221,16 @@ class WallpapersActivity : Activity() {
                     } else append("  ").append(r.error).append('\n')
                     append('\n')
                 }
+                // How reading time was matched to books, so a wrong count can be explained.
+                runCatching { BooxData.load(this@WallpapersActivity) }.getOrNull()?.let { snap ->
+                    val total = snap.events.sumOf { it.durationMs }
+                    val matched = snap.events.filter { it.bookKey != null }.sumOf { it.durationMs }
+                    append("Book matching\n")
+                    append("  Books found: ").append(snap.books.size).append('\n')
+                    append("  Time matched to a book: %.1f h of %.1f h\n".format(matched / 3.6e6, total / 3.6e6))
+                    snap.unmatchedMs.forEach { (why, ms) -> append("  Unmatched, %s: %.1f h\n".format(why, ms / 3.6e6)) }
+                    append('\n')
+                }
                 append(putDownStatus())
                 append(lastMadeText()).append('\n')
                 val printed = App.prefs(this@WallpapersActivity).getString(Wallpapers.PRINTED_DATE, null)

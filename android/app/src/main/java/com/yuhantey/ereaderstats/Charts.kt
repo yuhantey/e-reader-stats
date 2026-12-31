@@ -93,9 +93,10 @@ class JournalChart(
             canvas.drawText(value, x.coerceIn(half, max(half, width - half)), height - 4 * d, ink)
         }
         if (kind == Kind.HOUR) {
-            label("12 am", 0f)
-            label("Noon", width / 2f)
-            label("12 am", width.toFloat())
+            val midnight = context.getString(R.string.chart_midnight)
+            label(midnight, 0f)
+            label(context.getString(R.string.chart_noon), width / 2f)
+            label(midnight, width.toFloat())
         } else if (kind == Kind.WEEK || labels.first().length == 3) {
             labels.forEachIndexed { i, s -> label(s.take(1), slot * (i + .5f)) }
         } else {
