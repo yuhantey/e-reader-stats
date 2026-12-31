@@ -220,17 +220,21 @@ class Stats private constructor(val year: Int?, val words: Words) {
             if (!nightTie) s.books[e.bookKey]?.let { b -> awards += Award("Latest Night", b.title, words.readUntil(clock(e.time, words)), b.key) }
         }
 
-        // usual sitting: events closer than 10 minutes belong to one sitting
+        // A session: pages less than 10 minutes apart, counting the time spent on each page,
+        // so a long page never splits a sitting. Opens under a minute are not sessions.
         val sittings = ArrayList<Long>()
         var sit = 0L
         var lastT = Long.MIN_VALUE
-        for (e in timed) {
-            if (lastT != Long.MIN_VALUE && e.time - lastT > 10 * 60_000L) { sittings += sit; sit = 0L }
+        var lastMs = 0L
+        for (e in timed.sortedBy { it.time }) {
+            if (lastT != Long.MIN_VALUE && e.time - lastT > 10 * 60_000L + lastMs + e.durationMs) { sittings += sit; sit = 0L }
             sit += e.durationMs
             lastT = e.time
+            lastMs = e.durationMs
         }
-        if (sit > 0) sittings += sit
-        if (sittings.isNotEmpty()) usualSittingMin = (sittings.sorted()[sittings.size / 2] / 60_000L).toInt()
+        sittings += sit
+        val real = sittings.filter { it >= 60_000L }
+        if (real.isNotEmpty()) usualSittingMin = (real.sum() / real.size / 60_000L).toInt()
 
         // Only labelled, verified reading contributes to a breakdown.
         fun breakdown(label: (BooxData.Book) -> String?): List<Share> {

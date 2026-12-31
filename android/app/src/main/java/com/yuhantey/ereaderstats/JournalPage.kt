@@ -201,9 +201,9 @@ class JournalPage(
             val group = section()
             group.addView(plot(JournalChart.Kind.MONTH, t(R.string.j_activity), st.chartHours, st.chartLabels))
         }
-        val known = st.finished + st.notFinished == st.booksRead
-        val finished = if (known || st.finished > 0) st.finished.toString() else "—"
-        val unfinished = if (known) st.notFinished.toString() else "—"
+        // A book without a finish record counts as not finished yet.
+        val finished = st.finished.toString()
+        val unfinished = (st.booksRead - st.finished).coerceAtLeast(0).toString()
         val historical = st.year != null && st.year < Calendar.getInstance().get(Calendar.YEAR)
         facts(listOf(
             "%,d".format(st.pagesRead) to t(R.string.j_pages),

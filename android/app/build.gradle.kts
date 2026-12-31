@@ -11,8 +11,8 @@ android {
         applicationId = "com.yuhantey.ereaderstats"
         minSdk = 26
         targetSdk = 34
-        versionCode = 15
-        versionName = "0.8.1"
+        versionCode = 16
+        versionName = "0.8.2"
     }
 
     // Permanent signing key, supplied by GitHub Actions secrets. Never stored in the repo.

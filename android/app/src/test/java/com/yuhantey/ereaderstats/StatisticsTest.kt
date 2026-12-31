@@ -378,4 +378,11 @@ class StatisticsTest {
         assertEquals(2.0, st.genres.single().hours, 0.0)
         assertTrue(st.authors.sumOf { it.hours } < st.hours)
     }
+
+    @Test fun aLongPageDoesNotSplitASessionAndBriefOpensDoNotCount() {
+        // 30-minute pages logged 30 minutes apart are one 90-minute session; a 20-second open is ignored.
+        val pages = listOf("20:00", "20:30", "21:00").map { log("a", "Orchard", 30) + ("eventTime" to time("2026-12-26", it).toString()) }
+        val glance = log("a", "Orchard") + mapOf("durationTime" to "20000", "eventTime" to time("2026-12-25", "08:00").toString())
+        assertEquals(90, read(pages + glance).stats().usualSittingMin)
+    }
 }

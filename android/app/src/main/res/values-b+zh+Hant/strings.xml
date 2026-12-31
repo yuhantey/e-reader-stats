@@ -23,11 +23,11 @@
     <string name="award_slowest" formatted="false">最慢讀完</string>
     <string name="award_chapter" formatted="false">劃線最多的章節</string>
     <string name="unit_h" formatted="false">小時</string>
-    <string name="unit_m" formatted="false">分</string>
+    <string name="unit_m" formatted="false">分鐘</string>
     <string name="unit_d" formatted="false">天</string>
     <string name="dur_under_minute" formatted="false">不到 1 分鐘</string>
     <string name="dur_minutes" formatted="true">%d 分鐘</string>
-    <string name="dur_hours_minutes" formatted="true">%1$d 小時 %2$02d 分</string>
+    <string name="dur_hours_minutes" formatted="true">%1$d 小時 %2$02d 分鐘</string>
     <string name="j_title" formatted="false">閱讀日記</string>
     <string name="j_period" formatted="false">閱讀期間</string>
     <string name="j_period_named" formatted="true">閱讀期間：%s</string>
@@ -51,7 +51,7 @@
     <string name="j_peak_hour" formatted="true">最常閱讀 · %s</string>
     <string name="j_by_hour" formatted="false">按時段</string>
     <string name="j_by_weekday" formatted="false">按星期</string>
-    <string name="j_usual_sitting" formatted="false">一次通常讀</string>
+    <string name="j_usual_sitting" formatted="false">平均每次讀</string>
     <string name="j_past_midnight" formatted="false">讀過凌晨</string>
     <string name="j_latest_night" formatted="false">最晚的一夜</string>
     <string name="j_what_you_read" formatted="false">讀了什麼</string>

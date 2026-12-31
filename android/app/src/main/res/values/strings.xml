@@ -51,7 +51,7 @@
     <string name="j_peak_hour" formatted="true">Peak hour · %s</string>
     <string name="j_by_hour" formatted="false">By hour</string>
     <string name="j_by_weekday" formatted="false">By weekday</string>
-    <string name="j_usual_sitting" formatted="false">Usual session</string>
+    <string name="j_usual_sitting" formatted="false">Average session</string>
     <string name="j_past_midnight" formatted="false">Past midnight</string>
     <string name="j_latest_night" formatted="false">Latest night</string>
     <string name="j_what_you_read" formatted="false">What you read</string>
